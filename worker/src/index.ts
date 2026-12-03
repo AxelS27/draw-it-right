@@ -90,6 +90,7 @@ export default {
 };
 
 export class MatchRoom extends DurableObject<Env> {
+  private chatMessages: RoomChatMessage[] = [];
   private async state(): Promise<Match | undefined> { return this.ctx.storage.get<Match>('state'); }
   private async schedule(match?: Match) {
     const grace = await this.ctx.storage.get<Record<string, number>>('disconnects') ?? {};
@@ -144,10 +145,7 @@ export class MatchRoom extends DurableObject<Env> {
       const text = data.text.trim();
       if (!text || text.length > 160) return;
       const message: RoomChatMessage = { id: crypto.randomUUID(), sender: attachment.uid, text, createdAt: Date.now() };
-      await this.ctx.storage.transaction(async storage => {
-        const current = (await storage.get<RoomChatMessage[]>('chatMessages')) ?? [];
-        await storage.put('chatMessages', [...current, message].slice(-100));
-      });
+      this.chatMessages = [...this.chatMessages, message].slice(-100);
       this.broadcastPresence({ type: 'chat', message });
     } else if (data.type === 'reaction' && typeof data.symbol === 'string' && REACTION_SYMBOLS.has(data.symbol)) {
       this.broadcastPresence({ type: 'reaction', sender: attachment.uid, symbol: data.symbol });
@@ -179,9 +177,8 @@ export class MatchRoom extends DurableObject<Env> {
       await this.schedule(match);
       const pair = new WebSocketPair(); const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server); server.serializeAttachment({ uid, kind: 'presence' });
-      const history = (await this.ctx.storage.get<RoomChatMessage[]>('chatMessages')) ?? [];
-      if (history.length) {
-        try { server.send(JSON.stringify({ type: 'chat-history', messages: history })); } catch { /* Ignore closed socket. */ }
+      if (this.chatMessages.length) {
+        try { server.send(JSON.stringify({ type: 'chat-history', messages: this.chatMessages })); } catch { /* Ignore closed socket. */ }
       }
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'firebase' } });
     }
