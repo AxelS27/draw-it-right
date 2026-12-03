@@ -150,38 +150,55 @@ export default function App() {
         <span className="dialog-icon"><Globe size={26}/></span>
         <div>
           <h2 id="servers-title">Available servers</h2>
-          <p>Pick an open room to join without a code.</p>
+          <p>Pick an open room or enter a code.</p>
         </div>
         <button type="button" className="servers-refresh" aria-label="Refresh servers" disabled={serversBusy} onClick={() => void loadServers()}>
           <RefreshCw size={17} className={serversBusy ? 'is-spinning' : undefined}/>
         </button>
       </div>
+      <div className="servers-top-actions">
+        <button type="button" className="create-room-button servers-create-button" onClick={() => { serversDialog.current?.close(); navigate('/room/new'); }}>
+          <Plus size={18} aria-hidden="true"/>Create Room
+        </button>
+        <form className="servers-code-form" onSubmit={event => {
+          event.preventDefault();
+          if (!/^\d{6}$/.test(code)) {
+            setServersError('Enter a 6-digit room code.');
+            return;
+          }
+          setServersError('');
+          serversDialog.current?.close();
+          navigate(`/room/${code}`);
+        }} noValidate>
+          <input placeholder="Enter a room code" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={6} value={code} onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setServersError(''); }}/>
+          <button type="submit">Join <ArrowRight size={15}/></button>
+        </form>
+      </div>
       {serversError && <p className="servers-error" role="alert">{serversError}</p>}
-      {serversBusy && publicRooms.length === 0 ? (
-        <div className="servers-empty">Looking for open rooms…</div>
-      ) : publicRooms.length === 0 ? (
-        <div className="servers-empty">
-          <p>No open servers right now.</p>
-          <button type="button" className="room-primary" onClick={() => { serversDialog.current?.close(); navigate('/room/new'); }}><Plus size={18}/>Create Room</button>
-        </div>
-      ) : (
-        <ul className="servers-list">
-          {publicRooms.map(room => (
-            <li key={room.code} className="server-card">
-              <div className="server-card-info">
-                <strong>{room.name || `Room ${room.code}`}</strong>
-                <span>by {room.hostName} · {room.rounds} rounds · {room.timer}s{room.status === 'started' ? ' · In progress' : ''}</span>
-              </div>
-              <div className="server-card-actions">
-                <span className="server-card-players"><Users size={14} aria-hidden="true"/>{room.playerCount}/{room.capacity}</span>
-                <button type="button" className="server-join-button" onClick={() => { serversDialog.current?.close(); navigate(`/room/${room.code}`); }}>
-                  Join <ArrowRight size={15}/>
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="servers-body">
+        {serversBusy && publicRooms.length === 0 ? (
+          <div className="servers-empty"><p>Looking for open rooms…</p></div>
+        ) : publicRooms.length === 0 ? (
+          <div className="servers-empty"><p>No open servers right now.</p></div>
+        ) : (
+          <ul className="servers-list">
+            {publicRooms.map(room => (
+              <li key={room.code} className="server-card">
+                <div className="server-card-info">
+                  <strong>{room.name || `Room ${room.code}`}</strong>
+                  <span>by {room.hostName} · {room.rounds} rounds · {room.timer}s{room.status === 'started' ? ' · In progress' : ''}</span>
+                </div>
+                <div className="server-card-actions">
+                  <span className="server-card-players"><Users size={14} aria-hidden="true"/>{room.playerCount}/{room.capacity}</span>
+                  <button type="button" className="server-join-button" onClick={() => { serversDialog.current?.close(); navigate(`/room/${room.code}`); }}>
+                    Join <ArrowRight size={15}/>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </dialog>
     <dialog ref={howToDialog} className="login-dialog how-to-dialog" aria-labelledby="howto-title" onClick={event => { if (event.target === event.currentTarget) howToDialog.current?.close(); }}><button className="dialog-close" data-sound="close" aria-label="Close how to play" onClick={() => howToDialog.current?.close()}><X size={21}/></button><span className="dialog-icon"><HelpCircle size={27}/></span><h2 id="howto-title">How to play</h2><ol className="howto-steps"><li><strong>Join or create a room</strong><span>Invite 2 to 40 friends with a 6-digit code or QR.</span></li><li><strong>Draw fast &amp; clear</strong><span>Everyone gets the same prompt. Draw it before time runs out!</span></li><li><strong>Beat the AI &amp; dodge twists</strong><span>Faster, clearer drawings earn higher scores and coins for the Shop.</span></li></ol><button type="button" className="room-primary howto-done" data-sound="close" onClick={() => howToDialog.current?.close()}>Got it</button></dialog>
     <dialog ref={dialog} className="login-dialog auth-dialog" aria-labelledby="login-title" aria-describedby="login-description" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}><button className="dialog-close" data-sound="close" aria-label="Close login" onClick={() => dialog.current?.close()}><X size={21}/></button><span className="dialog-icon"><Pencil size={27}/></span><h2 id="login-title">{pendingCode ? 'Log in to join' : 'Welcome to the party'}</h2><p id="login-description">{pendingCode ? <>Room <strong>{pendingCode}</strong></> : 'Continue with your Google account.'}</p><button className="google-button" disabled={!account.ready || account.busy} aria-busy={account.busy} onClick={() => void login()}><GoogleIcon/>{account.busy ? 'Signing in…' : 'Continue with Google'}<ArrowRight size={17}/></button><p className="auth-notice" role="status">{account.error || (account.busy ? 'Finish signing in in the Google popup.' : 'Sign in securely with your Google account.')}</p></dialog>
