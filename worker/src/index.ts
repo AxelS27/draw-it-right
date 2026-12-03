@@ -195,6 +195,14 @@ export class MatchRoom extends DurableObject<Env> {
         await storage.put('state', initial);
         await storage.put('roomToken', request.headers.get('X-Room-Token'));
         await storage.setAlarm(initial.deadline);
+        if (this.env.INFERENCE_URL?.startsWith('https://') && this.env.INFERENCE_SECRET) {
+          this.ctx.waitUntil(
+            fetch(`${this.env.INFERENCE_URL.replace(/\/$/, '')}/health`, {
+              headers: { 'X-Inference-Secret': this.env.INFERENCE_SECRET },
+              signal: AbortSignal.timeout(4000),
+            }).catch(() => undefined),
+          );
+        }
         return initial;
       });
     }

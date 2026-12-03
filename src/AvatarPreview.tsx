@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { colors, type Avatar } from './profile';
 
 function Body({ base, fill }: { base: Avatar['base']; fill: string }) {
@@ -58,7 +58,7 @@ export function AvatarPartPreview({ avatar, part }: { avatar: Avatar; part: 'bas
   </svg>;
 }
 
-export function AvatarPreview({ avatar }: { avatar: Avatar }) {
+export const AvatarPreview = memo(function AvatarPreview({ avatar }: { avatar: Avatar }) {
   const rainbowId = `avatar-rainbow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const fill = avatar.color === 'rainbow' ? `url(#${rainbowId})` : colors[avatar.color];
   return <svg viewBox="0 0 160 160" role="img" aria-label={`${avatar.color} ${avatar.base}, ${avatar.face}${avatar.accessory !== 'none' ? `, with ${avatar.accessory}` : ''}`}>
@@ -81,4 +81,9 @@ export function AvatarPreview({ avatar }: { avatar: Avatar }) {
     <g fill="#e9899260"><ellipse cx="48" cy="96" rx="9" ry="5"/><ellipse cx="112" cy="96" rx="9" ry="5"/></g>
     <Accessory accessory={avatar.accessory}/>
   </svg>;
-}
+}, (prev, next) =>
+  prev.avatar.base === next.avatar.base
+  && prev.avatar.color === next.avatar.color
+  && prev.avatar.face === next.avatar.face
+  && prev.avatar.accessory === next.avatar.accessory,
+);
