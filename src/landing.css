@@ -220,9 +220,8 @@ button:disabled { cursor: wait; opacity: .65; transform: none; }
 .servers-refresh .is-spinning { animation: servers-spin 0.9s linear infinite; }
 @keyframes servers-spin { to { transform: rotate(360deg); } }
 .servers-error { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #ffe5e0; color: #9b3b34; font-size: 12px; font-weight: 600; }
-.servers-top-actions { display: grid; gap: 10px; margin-bottom: 14px; }
-.servers-create-button { min-height: 46px; padding: 10px 14px; font-size: 14px; }
-.servers-code-form { display: flex; align-items: center; gap: 8px; padding: 5px; border-radius: 12px; background: #f3f8f5; border: 1px solid #d5e6de; }
+.servers-create-button { min-height: 46px; padding: 10px 14px; font-size: 14px; margin-top: 14px; }
+.servers-code-form { display: flex; align-items: center; gap: 8px; padding: 5px; margin-bottom: 12px; border-radius: 12px; background: #f3f8f5; border: 1px solid #d5e6de; }
 .servers-code-form input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 10px; font-size: 14px; color: #284f59; outline: none; }
 .servers-code-form input::placeholder { color: #748d92; opacity: 1; }
 .servers-code-form button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 38px; padding: 8px 14px; border-radius: 9px; background: #d6eade; border: 1px solid #9dc4b8; border-bottom: 3px solid #6b9a8d; color: #294f51; font-size: 13px; font-weight: 700; }
