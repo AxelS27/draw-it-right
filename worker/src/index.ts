@@ -157,7 +157,8 @@ export class MatchRoom extends DurableObject<Env> {
       match = await this.ctx.storage.transaction(async storage => {
         const existing = await storage.get<Match>('state');
         if (existing) return existing;
-        const initial = createMatch(room.players, room.joinOrder, room.options.rounds, room.options.timer, room.options.doublePoints, Date.now());
+        const nextSession = (await storage.get<number>('nextSession')) ?? 1;
+        const initial = createMatch(room.players, room.joinOrder, room.options.rounds, room.options.timer, room.options.doublePoints, Date.now(), nextSession);
         await storage.put('state', initial);
         await storage.put('roomToken', request.headers.get('X-Room-Token'));
         await storage.setAlarm(initial.deadline);
@@ -200,9 +201,14 @@ export class MatchRoom extends DurableObject<Env> {
       const cleared = await this.ctx.storage.transaction(async storage => {
         const latest = await storage.get<Match>('state');
         if (!latest || latest.phase !== 'final') return false;
+        await storage.put('nextSession', latest.session + 1);
         await storage.delete('state');
         await storage.delete('roomClosed');
         await storage.deleteAlarm();
+        const imageKeys = [...(await storage.list({ prefix: 'image:' })).keys()];
+        for (let i = 0; i < imageKeys.length; i += 128) {
+          await storage.delete(imageKeys.slice(i, i + 128));
+        }
         return true;
       });
       if (!cleared) return error('Match is not finished yet', 409);
