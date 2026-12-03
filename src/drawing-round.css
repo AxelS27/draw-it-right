@@ -44,6 +44,11 @@
 .drawing-live-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 30px; }
 .drawing-live-ai { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #ffffff18; color: #eef7f6; font-size: 13px; }
 .drawing-live-ai.is-match { background: #36c98e2e; color: #aef5d4; }
+.drawing-sync-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #ffffff14; color: #d5e6eb; }
+.drawing-sync-pill.is-saved { background: #36c98e22; color: #aef5d4; }
+.drawing-sync-pill.is-retrying { background: #ffd47926; color: #ffe2a5; }
+.drawing-sync-pill .is-spinning { animation: drawing-spin 1s linear infinite; }
+@keyframes drawing-spin { to { transform: rotate(360deg); } }
 .drawing-curse-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #ff5a5f33; border: 1px solid #ff8b8f66; color: #ffd4d6; font-size: 12px; font-weight: 700; }
 .drawing-reveal-event { margin-top: 8px; padding: 10px 16px; border-radius: 14px; background: #ffdf91; color: #58422e; font-size: 14px; }
 .drawing-reveal-event strong { display: block; font-size: 15px; }
@@ -91,10 +96,11 @@
   .drawing-clock { min-width: 72px; padding: 8px 10px; gap: 6px; }
   .drawing-clock strong { font-size: 21px; }
   .drawing-preview-note { font-size: 9px; }
-  .drawing-live-bar { min-height: 26px; }
+  .drawing-live-bar { min-height: 26px; gap: 6px; }
   .drawing-live-ai { font-size: 12px; padding: 4px 10px; max-width: 100%; flex-wrap: wrap; justify-content: center; }
+  .drawing-sync-pill { font-size: 11px; padding: 4px 8px; }
   .drawing-editor { padding: 8px; gap: 8px; }
-  .drawing-tools { padding: 4px; gap: 4px; }
+  .drawing-tools { padding: 4px; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
   .drawing-tool-group + .drawing-tool-group { padding-left: 3px; }
   .drawing-tools button { width: 42px; height: 42px; }
   .drawing-colors { order: -1; width: 100%; justify-content: center; border: 0 !important; padding: 0 !important; }

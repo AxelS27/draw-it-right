@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Copy, Crown, Link, LockKeyhole, MessageCircle, QrCode, Settings2, UnlockKeyhole, Users, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { AvatarPreview } from './AvatarPreview';
-import { roomError, sendMessage, watchMessages, type LiveMessage, type Room, type RoomOptions } from './rooms';
+import { roomError, type LiveMessage, type Room, type RoomOptions } from './rooms';
+import { sendRoomChat, watchRoomChat } from './room-realtime';
 import { RoomChat, useUnreadChat, type ChatMessage } from './RoomChat';
 import { RoomReactions } from './RoomReactions';
 import { nextHost } from './room-order';
@@ -31,7 +32,7 @@ export function WaitingRoom({ room, uid, code, duration, busy, notice, onEdit, o
   const localInvite = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   function closeQr() { qrDialog.current?.close(); qrButton.current?.focus(); }
   async function send(text: string) {
-    try { await sendMessage(code, uid, text); }
+    try { await sendRoomChat(code, text); setChatError(''); }
     catch (error) { throw new Error(roomError(error)); }
   }
   const chatMessages: ChatMessage[] = useMemo(() => {
@@ -51,7 +52,7 @@ export function WaitingRoom({ room, uid, code, duration, busy, notice, onEdit, o
   }, [messages, roomLogs, room.players, uid]);
   const { unread, openChat, closeChat, onDialogClose } = useUnreadChat(chatMessages, chatDialog);
 
-  useEffect(() => watchMessages(code, setMessages, setChatError), [code]);
+  useEffect(() => watchRoomChat(code, setMessages), [code]);
   useEffect(() => {
     if (!prevPlayers.current) {
       prevPlayers.current = room.players;

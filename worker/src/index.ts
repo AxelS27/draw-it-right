@@ -12,6 +12,8 @@ interface Env {
   INFERENCE_SECRET?: string;
 }
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
+type RoomChatMessage = { id: string; sender: string; text: string; createdAt: number };
+const REACTION_SYMBOLS = new Set(['👋', '😂', '🔥', '❤️', '🎉']);
 const prices: Record<string, number> = {
   crown: 350, headphones: 250, bow: 150, shades: 200, glasses: 150, halo: 300, beanie: 250, party: 220, santa: 100,
   cat: 400, bunny: 400, robot: 450, bear: 400, blob: 350,
@@ -124,6 +126,33 @@ export class MatchRoom extends DurableObject<Env> {
     await this.updateDisconnect(attachment.uid, Date.now() + 60000);
     await this.schedule(await this.state());
   }
+  private broadcastPresence(payload: unknown) {
+    const encoded = JSON.stringify(payload);
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = ws.deserializeAttachment() as { uid?: string; kind?: string } | null;
+      if (attachment?.kind !== 'presence' || ws.readyState !== WebSocket.OPEN) continue;
+      try { ws.send(encoded); } catch { ws.close(1011, 'Disconnected'); }
+    }
+  }
+  async webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer) {
+    const attachment = socket.deserializeAttachment() as { uid?: string; kind?: string } | null;
+    if (attachment?.kind !== 'presence' || !attachment.uid || typeof raw !== 'string') return;
+    let data: { type?: unknown; text?: unknown; symbol?: unknown };
+    try { data = JSON.parse(raw) as { type?: unknown; text?: unknown; symbol?: unknown }; }
+    catch { return; }
+    if (data.type === 'chat' && typeof data.text === 'string') {
+      const text = data.text.trim();
+      if (!text || text.length > 160) return;
+      const message: RoomChatMessage = { id: crypto.randomUUID(), sender: attachment.uid, text, createdAt: Date.now() };
+      await this.ctx.storage.transaction(async storage => {
+        const current = (await storage.get<RoomChatMessage[]>('chatMessages')) ?? [];
+        await storage.put('chatMessages', [...current, message].slice(-100));
+      });
+      this.broadcastPresence({ type: 'chat', message });
+    } else if (data.type === 'reaction' && typeof data.symbol === 'string' && REACTION_SYMBOLS.has(data.symbol)) {
+      this.broadcastPresence({ type: 'reaction', sender: attachment.uid, symbol: data.symbol });
+    }
+  }
   private broadcast(match: Match) {
     for (const ws of this.ctx.getWebSockets()) {
       const attachment = ws.deserializeAttachment() as { uid?: string; kind?: string } | null;
@@ -150,6 +179,10 @@ export class MatchRoom extends DurableObject<Env> {
       await this.schedule(match);
       const pair = new WebSocketPair(); const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server); server.serializeAttachment({ uid, kind: 'presence' });
+      const history = (await this.ctx.storage.get<RoomChatMessage[]>('chatMessages')) ?? [];
+      if (history.length) {
+        try { server.send(JSON.stringify({ type: 'chat-history', messages: history })); } catch { /* Ignore closed socket. */ }
+      }
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'firebase' } });
     }
     if (!match && url.pathname.endsWith('/socket')) {

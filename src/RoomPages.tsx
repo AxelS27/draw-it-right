@@ -7,6 +7,7 @@ import { navigate } from './navigation';
 import { WaitingRoom } from './WaitingRoom';
 import { LiveMatch } from './LiveMatch';
 import { matchRequest, openPresenceSocket } from './match-api';
+import { attachPresenceSocket } from './room-realtime';
 import './room.css';
 
 import type { RoomOptions } from './rooms';
@@ -115,14 +116,17 @@ export function RoomPages({ path, profile, signedIn, ready, onLogin, onMatchActi
     if (!code || !uid || !activeMember) return;
     let stopped = false;
     let socket: WebSocket | null = null;
+    let detach: (() => void) | null = null;
     let retry: number | undefined;
     let renew: number | undefined;
     async function connect() {
       try {
         socket = await openPresenceSocket(code!);
         if (stopped) { socket.close(); return; }
+        detach = attachPresenceSocket(code!, socket);
         socket.onopen = () => { renew = window.setTimeout(() => socket?.close(), 25 * 60 * 1000); };
         socket.onclose = () => {
+          detach?.(); detach = null;
           if (renew) window.clearTimeout(renew);
           if (!stopped) retry = window.setTimeout(() => void connect(), 2000);
         };
@@ -130,7 +134,7 @@ export function RoomPages({ path, profile, signedIn, ready, onLogin, onMatchActi
       } catch { if (!stopped) retry = window.setTimeout(() => void connect(), 3500); }
     }
     void connect();
-    return () => { stopped = true; if (retry) window.clearTimeout(retry); if (renew) window.clearTimeout(renew); socket?.close(); };
+    return () => { stopped = true; detach?.(); if (retry) window.clearTimeout(retry); if (renew) window.clearTimeout(renew); socket?.close(); };
   }, [code, uid, activeMember]);
 
   async function perform(action: () => Promise<void>, success?: () => void) {

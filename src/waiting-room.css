@@ -117,7 +117,7 @@
   .waiting-page { padding: 10px 12px 8px; gap: 7px; }
   .waiting-top { gap: 6px; }
   .waiting-room-name { flex: 1; min-width: 0; gap: 4px; }
-  .waiting-room-name > .waiting-icon-button { width: 36px; height: 36px; }
+  .waiting-room-name > .waiting-icon-button { width: 40px; height: 40px; }
   .waiting-room-name h1 { font-size: 17px; }
   .waiting-room-name > div > span { font-size: 7px; letter-spacing: .3px; }
   .waiting-room-name b { display: none; }
@@ -125,7 +125,7 @@
   .waiting-invite > div { margin-right: 3px; }
   .waiting-invite strong { font-size: 21px; letter-spacing: 2px; }
   .waiting-invite span { font-size: 7px; letter-spacing: .5px; }
-  .waiting-invite .waiting-icon-button { width: 36px; background: transparent; }
+  .waiting-invite .waiting-icon-button { width: 40px; background: transparent; }
   .waiting-invite .waiting-copy-link { display: none; }
   .waiting-preview-note { font-size: 9px; white-space: normal; overflow-wrap: anywhere; }
   .waiting-crew { padding: 6px 8px 0; border-radius: 14px; }
@@ -134,7 +134,7 @@
   .waiting-crew-heading h2 small { font-size: 10px; }
   .waiting-crew-heading > div { gap: 4px; }
   .waiting-small-button { padding: 6px; font-size: 10px; }
-  .waiting-crew-heading .waiting-icon-button { width: 36px; }
+  .waiting-crew-heading .waiting-icon-button { width: 40px; }
   .waiting-player { border-radius: 9px; padding: 3px; gap: 1px; }
   .waiting-player > span:not(.waiting-player-emote) { font-size: 10px; line-height: 13px; }
   .waiting-player small { display: none; }

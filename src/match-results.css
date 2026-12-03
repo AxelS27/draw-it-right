@@ -171,6 +171,10 @@
 .podium-3 > div { height: 65px; animation: match-bronze-glow 1.4s ease-out var(--reveal-delay) both; }
 .room-secondary.match-leave-button { background: #e05a54; border-color: #c7433d; border-bottom: 3px solid #a9322d; color: #fff9ef; }
 .room-secondary.match-leave-button:hover:not(:disabled) { background: #ec6d67; }
+.match-gallery-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; font-size: 13px; flex-shrink: 0; }
+.match-gallery-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.match-gallery-filters label { display: flex; flex-direction: column; gap: 5px; flex: 1 1 180px; font-size: 11px; color: #c6dadd; }
+.match-gallery-filters select { min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid #ffffff30; background: #143347; color: #fff9ef; font: inherit; font-size: 13px; }
 @keyframes match-spin { to { transform: rotate(360deg); } }
 @media (max-width: 1100px) { .match-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
@@ -197,8 +201,9 @@
   .match-standings td:nth-last-child(2) { font-size: 10px; }
   .standings-place { width: 24px; height: 24px; font-size: 11px; }
   .match-actions { gap: 8px; }
-  .match-actions > button { padding: 10px 12px; font-size: 12px; min-width: 0; }
-  .match-actions > span, .match-stage-countdown > div { font-size: 10px; }
+  .match-action-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+  .match-action-buttons > button { flex: 1 1 140px; min-height: 44px; padding: 10px 12px; font-size: 13px; min-width: 0; }
+  .match-actions > span, .match-stage-countdown > div { font-size: 11px; }
   .match-podium-player > svg { height: 75px; }
   .match-podium-player h3 { font-size: 11px; }
 }

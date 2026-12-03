@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Clock3, LoaderCircle, MessageCircle, Share2, Sparkles, Trophy } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, Images, LoaderCircle, MessageCircle, Share2, Sparkles, Trophy } from 'lucide-react';
 import { ATTACK_LABELS, DrawingRound, EVENT_LABELS } from './DrawingRound';
 import { RoomChat, useUnreadChat, type ChatMessage } from './RoomChat';
-import { FinalPodium, RoundGallery, Standings } from './MatchResults';
-import { roomError, sendMessage, watchMessages, type LiveMessage, type RoomOptions } from './rooms';
+import { FinalPodium, MatchGallery, RoundGallery, shareMatchCard, Standings } from './MatchResults';
+import { roomError, type LiveMessage, type RoomOptions } from './rooms';
+import { sendRoomChat, watchRoomChat } from './room-realtime';
 import { matchRequest, openMatchSocket, type AttackType, type MatchState, type RoundEvent } from './match-api';
 import type { Profile } from './profile';
 import type { Entrant, RoundResult, Standing } from './preview-match';
@@ -28,14 +29,28 @@ export function LiveMatch({ code, uid, isHost = false, hostInLobby = false, room
   const logSeq = useRef(0);
   const [chatError, setChatError] = useState('');
   const [rematching, setRematching] = useState(false);
-  const [shared, setShared] = useState(false);
+  const [shared, setShared] = useState<'shared' | 'copied' | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const requestedImages = useRef(new Set<string>());
+
+  function requestGalleryImage(round: number, playerId: string) {
+    if (!state) return;
+    const key = `${state.session}:${round}:${playerId}`;
+    if (images[key] || requestedImages.current.has(key)) return;
+    requestedImages.current.add(key);
+    void matchRequest<{ image: string }>(`/rooms/${code}/drawing/${round}/${playerId}`)
+      .then(res => {
+        if (res.image) setImages(current => ({ ...current, [key]: res.image }));
+      })
+      .catch(() => { requestedImages.current.delete(key); });
+  }
   const chatDialog = useRef<HTMLDialogElement>(null);
   const leaveDialog = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useAudioScene(state?.phase === 'results' ? 'showcase' : state?.phase === 'final' ? 'podium' : state?.phase === 'judging' ? 'judging' : state?.phase === 'leaderboard' ? 'leaderboard' : state?.phase === 'drawing' && state.submissions.includes(uid) ? 'judging' : state?.phase === 'drawing' || state?.phase === 'reveal' ? 'drawing' : null, 2);
 
-  useEffect(() => watchMessages(code, setMessages, setChatError), [code]);
+  useEffect(() => watchRoomChat(code, setMessages), [code]);
   useEffect(() => {
     if (!activePlayers) return;
     if (!prevActive.current) {
@@ -153,7 +168,7 @@ export function LiveMatch({ code, uid, isHost = false, hostInLobby = false, room
     return items.sort((a, b) => a.at - b.at || a.order - b.order).map(item => item.msg);
   }, [messages, matchLogs, state?.players, state?.eventLog, state?.round, state?.rounds, state?.doublePoints, state?.roundEvent, state?.session, uid]);
   const { unread, openChat, closeChat, onDialogClose } = useUnreadChat(chatMessages, chatDialog);
-  const sendChat = async (text: string) => { try { await sendMessage(code, uid, text); } catch (failure) { throw new Error(roomError(failure)); } };
+  const sendChat = async (text: string) => { try { await sendRoomChat(code, text); setChatError(''); } catch (failure) { throw new Error(roomError(failure)); } };
 
   if (roomClosed && state?.phase !== 'final') return <main className="room-page"><section className="room-card room-empty"><h1>Room closed</h1><p>This match has ended.</p><button className="room-primary" onClick={onFinish}>Back to lobby</button></section></main>;
   if (!state) return <main className="room-page"><section className="room-card room-empty"><h1>Connecting to the match…</h1><p role="alert">{error || 'Waiting for the match server.'}</p><button className="room-secondary" onClick={onLeave}>Leave room</button></section></main>;
@@ -224,7 +239,22 @@ export function LiveMatch({ code, uid, isHost = false, hostInLobby = false, room
         {busy ? <div className="match-judging" role="status"><div className="match-judging-icon">{waiting ? <Check size={42}/> : <Sparkles size={42}/>}</div><h2>{waiting ? 'You’re all set.' : 'Calculating scores…'}</h2><p>{waiting ? 'Waiting for the other artists.' : 'Tallying points and rankings.'}</p><div className="match-progress"><LoaderCircle size={18}/><span>{waiting ? `${state.submissions.length} / ${state.order.length} drawings submitted` : 'Finalizing round results'}</span></div>{ownImage && <img className="match-submitted-image" src={ownImage} alt="Your submitted drawing"/>}</div>
           : state.phase === 'results' && result ? result.drawings.length ? <RoundGallery result={result}/> : <div className="match-judging"><h2>No drawings this round</h2><p>Better luck next round!</p></div>
           : state.phase === 'leaderboard' ? <><div className="match-section-heading"><div><span>THE BIG PICTURE</span><h2>Who’s leading the pack?</h2><p>Total points after {state.round} {state.round === 1 ? 'round' : 'rounds'}.</p></div><Trophy size={34}/></div><Standings standings={standings}/></>
-          : state.phase === 'final' ? <FinalPodium key={state.session} podiumKey={`${code}:${state.session}`} standings={standings}/> : null}
+          : state.phase === 'final' ? (
+            galleryOpen ? (
+              <MatchGallery
+                results={state.results}
+                players={state.players}
+                order={state.order}
+                uid={uid}
+                images={images}
+                session={state.session}
+                loadingImage={loadingImage}
+                blankImage={blankImage}
+                onRequestImage={requestGalleryImage}
+                onBack={() => setGalleryOpen(false)}
+              />
+            ) : <FinalPodium key={state.session} podiumKey={`${code}:${state.session}`} standings={standings}/>
+          ) : null}
       </div>
       {(state.phase === 'leaderboard' || state.phase === 'results') && <div className="match-stage-countdown"><div><span>Up next: <strong>{state.phase === 'results' ? (state.round === state.rounds ? 'Final podium' : 'Leaderboard') : state.round === state.rounds ? 'Final podium' : 'Next round'}</strong></span><span className="match-stage-time" role="timer"><Clock3 size={18}/>{seconds}s</span></div><progress max={state.phase === 'results' ? 15 : 10} value={remainingSeconds} aria-label="Time remaining before the next section"/></div>}
       {state.phase === 'final' && (
@@ -240,12 +270,13 @@ export function LiveMatch({ code, uid, isHost = false, hostInLobby = false, room
                 {rematching ? 'Returning…' : 'Play Again'}
               </button>
             )}
+            <button type="button" className="room-secondary" onClick={() => setGalleryOpen(value => !value)}><Images size={16}/>{galleryOpen ? 'Podium' : 'View Drawings'}</button>
             <button type="button" className="room-secondary" onClick={() => {
-              const top = standings.slice(0, 3).map((row, idx) => `${['🥇', '🥈', '🥉'][idx]} ${row.entrant.profile.username} (${row.total.toLocaleString()} pts)`).join(' · ');
-              const meIndex = standings.findIndex(row => row.entrant.isYou);
-              const me = meIndex >= 0 ? ` | My rank: #${meIndex + 1} (${standings[meIndex]!.total.toLocaleString()} pts)` : '';
-              void navigator.clipboard.writeText(`Draw It Right! Final Results: ${top}${me}`).then(() => { setShared(true); window.setTimeout(() => setShared(false), 2200); }).catch(() => undefined);
-            }}><Share2 size={16}/>{shared ? 'Copied!' : 'Share Result'}</button>
+              void shareMatchCard(standings).then(status => {
+                setShared(status);
+                window.setTimeout(() => setShared(null), 2200);
+              }).catch(() => undefined);
+            }}><Share2 size={16}/>{shared === 'shared' ? 'Shared!' : shared === 'copied' ? 'Saved & Copied!' : 'Share Result'}</button>
           </div>
           <span>{roomClosed ? 'Match complete · room closed' : isHost ? 'Play again with the same crew or leave' : hostInLobby ? 'Host is in the room! Click Play Again to join.' : 'Waiting for host to join the room first…'}</span>
         </div>
