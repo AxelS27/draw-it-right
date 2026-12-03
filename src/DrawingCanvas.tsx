@@ -10,7 +10,6 @@ export type DrawingCanvasHandle = { snapshot: (format?: 'png' | 'jpeg') => strin
 
 export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrush = false, invisibleInk = false, lineOnly = false, oneLine = false, canvasClassName, flipped = false, shaking = false, mirrored = false, ghost = false }: { locked: boolean; ref?: Ref<DrawingCanvasHandle>; onEmpty?: () => void; noUndo?: boolean; wobbleBrush?: boolean; invisibleInk?: boolean; lineOnly?: boolean; oneLine?: boolean; canvasClassName?: string; flipped?: boolean; shaking?: boolean; mirrored?: boolean; ghost?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const exportCanvas = useRef<HTMLCanvasElement | null>(null);
   const strokes = useRef<Stroke[]>([]);
   const undone = useRef<Stroke[]>([]);
   const current = useRef<Stroke | null>(null);
@@ -35,18 +34,7 @@ export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrus
       const source = canvas.current;
       let url = '';
       if (source && format === 'jpeg') {
-        const scaled = exportCanvas.current ?? (exportCanvas.current = document.createElement('canvas'));
-        scaled.width = 400;
-        scaled.height = 250;
-        const ctx = scaled.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, 400, 250);
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(source, 0, 0, 400, 250);
-          url = scaled.toDataURL('image/jpeg', 0.68);
-        }
+        url = source.toDataURL('image/jpeg', 0.5);
         // Keep payload above the backend's 2500-char minimum for sparse drawings.
         if (url.length < 2500) url = source.toDataURL('image/jpeg', 0.72);
       } else {
