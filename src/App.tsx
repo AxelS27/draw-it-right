@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, ChevronDown, Globe, HelpCircle, Lock, LogOut, Settings, Paintbrush, Pencil, Plus, RefreshCw, ShoppingBag, Sparkles, Users, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Globe, HelpCircle, LoaderCircle, Lock, LogOut, Settings, Paintbrush, Pencil, Plus, RefreshCw, ShoppingBag, Sparkles, Users, X } from 'lucide-react';
 
 import { useAuth } from './useAuth';
 import { ProfileSetup } from './ProfileSetup';
@@ -13,6 +13,7 @@ import { SoundControl } from './SoundControl';
 import { useWallet } from './useWallet';
 import { Shop } from './Shop';
 import { fetchPublicRooms, type PublicRoomSummary } from './match-api';
+import { joinRoom as joinFirestoreRoom, roomError } from './rooms';
 
 const roomIntentKey = 'draw-it-right:room-intent';
 function readRoomIntent(): string {
@@ -76,6 +77,25 @@ export default function App() {
   const [serversError, setServersError] = useState('');
   const [serverFilter, setServerFilter] = useState<'all' | 'open' | 'locked'>('all');
   const [serverSort, setServerSort] = useState<'most' | 'fewest'>('most');
+  const [joiningCode, setJoiningCode] = useState<string | null>(null);
+
+  async function enterRoom(targetCode: string, source: 'lobby' | 'servers' | 'modal-code' = 'lobby') {
+    if (!account.user || joiningCode) return;
+    setJoiningCode(targetCode);
+    if (source === 'lobby') setError('');
+    else setServersError('');
+    try {
+      await joinFirestoreRoom(targetCode, account.user.uid);
+      serversDialog.current?.close();
+      navigate(`/room/${targetCode}`);
+    } catch (failure) {
+      const msg = roomError(failure);
+      if (source === 'lobby') setError(msg);
+      else setServersError(msg);
+    } finally {
+      setJoiningCode(null);
+    }
+  }
 
   const filteredRooms = publicRooms
     .filter(room => {
@@ -146,7 +166,11 @@ export default function App() {
     saveRoomIntent(code);
     setPendingCode(code);
     if (!account.user) openLogin(code);
-    else if (profile) { saveRoomIntent(null); setPendingCode(null); navigate(`/room/${code}`); }
+    else if (profile) {
+      saveRoomIntent(null);
+      setPendingCode(null);
+      void enterRoom(code, 'lobby');
+    }
   }
 
   return <div className={`game-world${isRoomPage ? ' room-world' : ''}`}>
@@ -177,12 +201,10 @@ export default function App() {
           setServersError('Enter a 6-digit room code.');
           return;
         }
-        setServersError('');
-        serversDialog.current?.close();
-        navigate(`/room/${code}`);
+        void enterRoom(code, 'modal-code');
       }} noValidate>
         <input placeholder="Enter a room code" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={6} value={code} onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setServersError(''); }}/>
-        <button type="submit">Join <ArrowRight size={15}/></button>
+        <button type="submit" disabled={Boolean(joiningCode)}>Join <ArrowRight size={15}/></button>
       </form>
       <div className="servers-filters">
         <div className="servers-filter-chips" role="group" aria-label="Filter servers">
@@ -221,7 +243,7 @@ export default function App() {
                   </div>
                   <div className="server-card-actions">
                     <span className="server-card-players"><Users size={14} aria-hidden="true"/>{room.playerCount}/{room.capacity}</span>
-                    <button type="button" className="server-join-button" disabled={unavailable} onClick={() => { serversDialog.current?.close(); navigate(`/room/${room.code}`); }}>
+                    <button type="button" className="server-join-button" disabled={unavailable || Boolean(joiningCode)} onClick={() => void enterRoom(room.code, 'servers')}>
                       {room.locked ? 'Locked' : full ? 'Full' : closedJoin ? 'Started' : <>Join <ArrowRight size={15}/></>}
                     </button>
                   </div>
@@ -237,5 +259,14 @@ export default function App() {
     </dialog>
     <dialog ref={howToDialog} className="login-dialog how-to-dialog" aria-labelledby="howto-title" onClick={event => { if (event.target === event.currentTarget) howToDialog.current?.close(); }}><button className="dialog-close" data-sound="close" aria-label="Close how to play" onClick={() => howToDialog.current?.close()}><X size={21}/></button><span className="dialog-icon"><HelpCircle size={27}/></span><h2 id="howto-title">How to play</h2><ol className="howto-steps"><li><strong>Join or create a room</strong><span>Invite 2 to 40 friends with a 6-digit code or QR.</span></li><li><strong>Draw fast &amp; clear</strong><span>Everyone gets the same prompt. Draw it before time runs out!</span></li><li><strong>Beat the AI &amp; dodge twists</strong><span>Faster, clearer drawings earn higher scores and coins for the Shop.</span></li></ol><button type="button" className="room-primary howto-done" data-sound="close" onClick={() => howToDialog.current?.close()}>Got it</button></dialog>
     <dialog ref={dialog} className="login-dialog auth-dialog" aria-labelledby="login-title" aria-describedby="login-description" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}><button className="dialog-close" data-sound="close" aria-label="Close login" onClick={() => dialog.current?.close()}><X size={21}/></button><span className="dialog-icon"><Pencil size={27}/></span><h2 id="login-title">{pendingCode ? 'Log in to join' : 'Welcome to the party'}</h2><p id="login-description">{pendingCode ? <>Room <strong>{pendingCode}</strong></> : 'Continue with your Google account.'}</p><button className="google-button" disabled={!account.ready || account.busy} aria-busy={account.busy} onClick={() => void login()}><GoogleIcon/>{account.busy ? 'Signing in…' : 'Continue with Google'}<ArrowRight size={17}/></button><p className="auth-notice" role="status">{account.error || (account.busy ? 'Finish signing in in the Google popup.' : 'Sign in securely with your Google account.')}</p></dialog>
+    {joiningCode && (
+      <div className="joining-backdrop" role="status" aria-live="polite">
+        <div className="joining-popup">
+          <LoaderCircle size={28} className="is-spinning" aria-hidden="true"/>
+          <strong>Joining room {joiningCode}…</strong>
+          <span>Entering the waiting room</span>
+        </div>
+      </div>
+    )}
   </div>;
 }

@@ -256,6 +256,11 @@ button:disabled { cursor: wait; opacity: .65; transform: none; }
 .server-card-info strong { display: flex; align-items: center; gap: 5px; font-size: 15px; color: #264d57; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .server-card-info strong svg { flex-shrink: 0; color: #9c6b3b; }
 .server-join-button:disabled { background: #e3ece8; border-color: #c7d8d1; border-bottom-color: #b4c8c0; color: #678387; cursor: not-allowed; opacity: 1; }
+.joining-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: #102b467a; backdrop-filter: blur(5px); }
+.joining-popup { display: grid; justify-items: center; gap: 10px; width: min(320px, 100%); padding: 28px 24px; border-radius: 22px; background: #fffcf6; border: 1px solid #d0e6df; color: #284f59; text-align: center; box-shadow: 0 10px 0 #164d6033, 0 24px 60px #0c243d44; }
+.joining-popup strong { font-family: 'Fredoka', sans-serif; font-size: 21px; font-weight: 500; }
+.joining-popup span { font-size: 13px; color: #5d7a7f; }
+.joining-popup .is-spinning, .room-spinner { color: #348a8e; animation: servers-spin 0.9s linear infinite; }
 .server-card-info span { display: block; margin-top: 3px; font-size: 11px; color: #5f7d82; overflow-wrap: anywhere; }
 .server-card-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .server-card-players { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 8px; background: #e3f1eb; color: #2f656a; font-size: 12px; font-weight: 700; }
