@@ -21,7 +21,7 @@ export type PublicRoomSummary = {
   rounds: number; timer: number; status: 'waiting' | 'started'; locked: boolean; lateJoin: boolean; updatedAt: number;
 };
 // The Worker URL is public. Keep production usable when a Vercel build omits the optional override.
-export const matchApi = import.meta.env.VITE_MATCH_API_URL?.trim() || (location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://draw-it-right-match.farrellaxel2006.workers.dev');
+export const matchApi = import.meta.env.VITE_MATCH_API_URL?.trim() || (typeof location !== 'undefined' && location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://draw-it-right-match.farrellaxel2006.workers.dev');
 
 async function token(): Promise<string> {
   const user = auth.currentUser;
