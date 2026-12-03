@@ -11,8 +11,8 @@ import { matchRequest } from './match-api';
 import { useAudioScene } from './useAudio';
 import './waiting-room.css';
 
-type Props = { room: Room; uid: string; code: string; duration: string; busy: boolean; notice: string; onEdit: () => void; onCopy: (value: string, label: string) => Promise<void>; onAction: (action: 'settings' | 'lock' | 'start' | 'leave' | 'kick' | 'ban' | 'transfer' | 'close', value?: RoomOptions | string) => void };
-export function WaitingRoom({ room, uid, code, duration, busy, notice, onEdit, onCopy, onAction }: Props) {
+type Props = { room: Room; uid: string; code: string; duration: string; busy: boolean; locking?: boolean; notice: string; onEdit: () => void; onCopy: (value: string, label: string) => Promise<void>; onAction: (action: 'settings' | 'lock' | 'start' | 'leave' | 'kick' | 'ban' | 'transfer' | 'close', value?: RoomOptions | string) => void };
+export function WaitingRoom({ room, uid, code, duration, busy, locking = false, notice, onEdit, onCopy, onAction }: Props) {
   useAudioScene('waiting', 1);
   useEffect(() => { void matchRequest('/health').catch(() => undefined); }, []);
   const playerDialog = useRef<HTMLDialogElement>(null);
@@ -87,7 +87,7 @@ export function WaitingRoom({ room, uid, code, duration, busy, notice, onEdit, o
     </div>
     <p className="waiting-preview-note">{room.status === 'started' ? 'Match started. Live drawing and scoring are not available yet.' : room.locked ? 'Room locked. New players cannot join.' : 'Share the code or invite link to bring friends in.'}</p>
     <div className="waiting-layout waiting-live-layout"><div className="waiting-player-column"><section className="waiting-crew" aria-labelledby="waiting-crew-title">
-      <div className="waiting-crew-heading"><h2 id="waiting-crew-title"><Users size={18}/><span>{count}<small> / {room.options.capacity} players</small></span></h2>{isHost && room.status === 'waiting' && <button type="button" className="waiting-icon-button" disabled={busy} aria-label={room.locked ? 'Unlock room' : 'Lock room'} aria-pressed={room.locked} onClick={() => onAction('lock')}>{room.locked ? <LockKeyhole size={17}/> : <UnlockKeyhole size={17}/>}</button>}</div>
+      <div className="waiting-crew-heading"><h2 id="waiting-crew-title"><Users size={18}/><span>{count}<small> / {room.options.capacity} players</small></span></h2>{isHost && room.status === 'waiting' && <button type="button" className="waiting-icon-button" disabled={locking} aria-label={room.locked ? 'Unlock room' : 'Lock room'} aria-pressed={room.locked} onClick={() => onAction('lock')}>{room.locked ? <LockKeyhole size={17}/> : <UnlockKeyhole size={17}/>}</button>}</div>
       <div className="waiting-settings-strip" aria-label="Room settings">
         <strong className="waiting-settings-label">Room settings</strong>
         <span>{room.options.rounds} {room.options.rounds === 1 ? 'round' : 'rounds'}</span>

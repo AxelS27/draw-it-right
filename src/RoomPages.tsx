@@ -68,6 +68,7 @@ export function RoomPages({ path, profile, signedIn, ready, onLogin, onMatchActi
   const [loading, setLoading] = useState(Boolean(code));
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [locking, setLocking] = useState(false);
   const [notice, setNotice] = useState('');
   const [joined, setJoined] = useState(false);
   const [startedRoom, setStartedRoom] = useState<Room | null>(null);
@@ -181,5 +182,15 @@ export function RoomPages({ path, profile, signedIn, ready, onLogin, onMatchActi
     }
     return <main className="room-page">{back}<section className="room-card room-empty"><h1>{room.options.name || 'Couldn’t join room'}</h1><p>{Object.keys(room.players).length} / {room.options.capacity} players · {room.options.rounds} rounds · {formatDuration(room.options.timer)}{room.locked ? ' · Locked' : ''}</p>{canJoin && <button className="room-primary" disabled={busy} onClick={() => void perform(() => joinRoom(code, uid), () => setJoined(true))}>{busy ? 'Joining…' : 'Join room'}<ArrowRight size={18}/></button>}<p className="room-notice" role="alert">{notice || (room.banned.includes(uid) ? 'You were removed from this room.' : room.status !== 'waiting' && !room.options.lateJoin ? 'This match has started.' : room.locked ? 'Ask the host to unlock this room.' : Object.keys(room.players).length >= room.options.capacity ? 'This room is full.' : '')}</p></section></main>;
   }
-  return <WaitingRoom room={room} uid={uid} code={code} duration={formatDuration(room.options.timer)} busy={busy} notice={notice} onEdit={() => setEditing(true)} onCopy={copy} onAction={(action, value) => perform(async () => { if (action === 'start') await matchRequest('/health'); await changeRoom(code, uid, action, value); }, action === 'leave' || action === 'close' ? () => navigate('/') : undefined)}/>;
+  return <WaitingRoom room={room} uid={uid} code={code} duration={formatDuration(room.options.timer)} busy={busy} locking={locking} notice={notice} onEdit={() => setEditing(true)} onCopy={copy} onAction={async (action, value) => {
+    if (action === 'lock') {
+      if (locking) return;
+      setLocking(true); setNotice('');
+      try { await changeRoom(code, uid, 'lock'); }
+      catch (error) { setNotice(roomError(error)); }
+      finally { setLocking(false); }
+      return;
+    }
+    void perform(async () => { if (action === 'start') await matchRequest('/health'); await changeRoom(code, uid, action, value); }, action === 'leave' || action === 'close' ? () => navigate('/') : undefined);
+  }}/>;
 }
