@@ -5,6 +5,8 @@
 .waiting-chat-desktop { min-height: 0; min-width: 0; }
 .waiting-chat-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #fffcf6; color: #294f61; border: 1px solid #fff; border-radius: 20px; overflow: hidden; }
 .waiting-chat-heading { display: flex; justify-content: space-between; align-items: center; padding: 18px 16px 14px; border-bottom: 1px solid #e3e8dc; flex-shrink: 0; }
+.waiting-chat-heading .waiting-icon-button { background: #e05a54; border: 1px solid #c7433d; color: #fff9ef; }
+.waiting-chat-heading .waiting-icon-button:hover { background: #ec6d67; }
 .waiting-chat-heading h2 { display: flex; align-items: center; gap: 8px; font-family: 'Fredoka', sans-serif; font-size: 20px; font-weight: 500; }
 .waiting-chat-heading p { font-size: 10px; line-height: 1.5; color: #71857e; margin-top: 5px; }
 .waiting-chat-log { display: flex; flex-direction: column; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 16px; }

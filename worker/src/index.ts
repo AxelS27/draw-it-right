@@ -13,7 +13,13 @@ interface Env {
 }
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 type RoomChatMessage = { id: string; sender: string; text: string; createdAt: number };
+type PublicRoomSummary = { code: string; name: string; hostName: string; playerCount: number; capacity: number; rounds: number; timer: number; status: 'waiting' | 'started'; locked: boolean; lateJoin: boolean; updatedAt: number };
 const REACTION_SYMBOLS = new Set(['👋', '😂', '🔥', '❤️', '🎉']);
+
+async function updateDirectory(env: Env, code: string, room: RoomInfo | null) {
+  const dir = env.MATCHES.get(env.MATCHES.idFromName('__directory__'));
+  await dir.fetch(new Request('https://internal/directory-sync', { method: 'POST', body: JSON.stringify({ code, room }) }));
+}
 const prices: Record<string, number> = {
   crown: 350, headphones: 250, bow: 150, shades: 200, glasses: 150, halo: 300, beanie: 250, party: 220, santa: 100,
   cat: 400, bunny: 400, robot: 450, bear: 400, blob: 350,
@@ -72,6 +78,22 @@ export default {
         const headers = new Headers(request.headers); headers.set('X-Verified-Uid', uid);
         const result = await stub.fetch(new Request(request, { headers }));
         return new Response(result.body, { status: result.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+      }
+      if (url.pathname === '/rooms/public' && request.method === 'GET') {
+        const dir = env.MATCHES.get(env.MATCHES.idFromName('__directory__'));
+        const result = await dir.fetch(new Request('https://internal/directory-list'));
+        return new Response(result.body, { status: result.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+      }
+      const dirSync = /^\/rooms\/(\d{6})\/directory$/.exec(url.pathname);
+      if (dirSync && request.method === 'POST') {
+        const code = dirSync[1]!;
+        let room: RoomInfo | null = null;
+        try {
+          const fetched = await firestoreRoom(code, token, env.FIREBASE_PROJECT_ID);
+          if (fetched.status !== 'closed') room = fetched;
+        } catch { room = null; }
+        await updateDirectory(env, code, room);
+        return Response.json({ ok: true }, { headers: cors });
       }
       if (!route) return fail('Not found', 404);
       const code = route[1]!;
@@ -165,6 +187,45 @@ export class MatchRoom extends DurableObject<Env> {
   }
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/directory-list') {
+      const directory = (await this.ctx.storage.get<Record<string, PublicRoomSummary>>('directory')) ?? {};
+      const now = Date.now();
+      const rooms = Object.values(directory)
+        .filter(item => now - item.updatedAt <= 45 * 60 * 1000)
+        .sort((a, b) => (a.status === b.status ? b.playerCount - a.playerCount || b.updatedAt - a.updatedAt : a.status === 'waiting' ? -1 : 1));
+      return Response.json({ rooms });
+    }
+    if (url.pathname === '/directory-sync' && request.method === 'POST') {
+      const { code, room } = (await request.json()) as { code: string; room: RoomInfo | null };
+      await this.ctx.storage.transaction(async storage => {
+        const directory = (await storage.get<Record<string, PublicRoomSummary>>('directory')) ?? {};
+        const now = Date.now();
+        for (const [key, item] of Object.entries(directory)) {
+          if (now - item.updatedAt > 45 * 60 * 1000) delete directory[key];
+        }
+        const capacity = room?.options.capacity ?? 20;
+        const lateJoin = Boolean(room?.options.lateJoin);
+        if (!room || room.status === 'closed') {
+          delete directory[code];
+        } else {
+          directory[code] = {
+            code,
+            name: room.options.name ?? '',
+            hostName: room.players[room.host]?.username ?? 'Host',
+            playerCount: Object.keys(room.players).length,
+            capacity,
+            rounds: room.options.rounds,
+            timer: room.options.timer,
+            status: room.status === 'started' ? 'started' : 'waiting',
+            locked: room.locked,
+            lateJoin,
+            updatedAt: now,
+          };
+        }
+        await storage.put('directory', directory);
+      });
+      return Response.json({ ok: true });
+    }
     const uid = request.headers.get('X-Verified-Uid');
     if (!uid) return error('Unauthorized', 401);
     let match = await this.state();

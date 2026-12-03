@@ -16,6 +16,10 @@ export type MatchState = {
   myEventOffer?: EventOfferKind | null; myAttack?: ActiveAttack | null; eventLog?: EventAnnouncement[];
 };
 export type Wallet = { balance: number; owned: string[] };
+export type PublicRoomSummary = {
+  code: string; name: string; hostName: string; playerCount: number; capacity: number;
+  rounds: number; timer: number; status: 'waiting' | 'started'; locked: boolean; lateJoin: boolean; updatedAt: number;
+};
 // The Worker URL is public. Keep production usable when a Vercel build omits the optional override.
 export const matchApi = import.meta.env.VITE_MATCH_API_URL?.trim() || (location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://draw-it-right-match.farrellaxel2006.workers.dev');
 
@@ -48,3 +52,11 @@ async function openRoomSocket(code: string, endpoint: 'socket' | 'presence'): Pr
 }
 export const openMatchSocket = (code: string) => openRoomSocket(code, 'socket');
 export const openPresenceSocket = (code: string) => openRoomSocket(code, 'presence');
+export async function fetchPublicRooms(): Promise<PublicRoomSummary[]> {
+  const res = await matchRequest<{ rooms?: PublicRoomSummary[] }>('/rooms/public', undefined, { timeoutMs: 6000 });
+  return Array.isArray(res.rooms) ? res.rooms : [];
+}
+export function syncPublicRoom(code: string) {
+  if (!matchApi || !auth.currentUser) return;
+  void matchRequest(`/rooms/${code}/directory`, {}, { timeoutMs: 5000 }).catch(() => undefined);
+}

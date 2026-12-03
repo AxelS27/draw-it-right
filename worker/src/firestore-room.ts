@@ -1,6 +1,6 @@
 import type { Player } from './engine';
 
-export type RoomInfo = { host: string; status: string; players: Record<string, Player>; joinOrder: string[]; options: { rounds: number; timer: number; doublePoints: boolean; lateJoin?: boolean } };
+export type RoomInfo = { host: string; status: string; locked: boolean; players: Record<string, Player>; joinOrder: string[]; options: { name?: string; rounds: number; timer: number; capacity?: number; doublePoints: boolean; lateJoin?: boolean } };
 export type FirestoreDocument = { name: string; updateTime: string; fields: Record<string, { mapValue?: { fields?: Record<string, unknown> }; arrayValue?: { values?: unknown[] } }> };
 function field(value: unknown): unknown {
   if (!value || typeof value !== 'object') return undefined;
@@ -21,7 +21,7 @@ export async function firestoreRoom(code: string, token: string, projectId: stri
   const players = data.players as Record<string, Player>;
   const options = data.options as RoomInfo['options'];
   if (!players || !options || !Array.isArray(data.joinOrder)) throw new Error('Create a new room to start a live match.');
-  return { host: String(data.host), status: String(data.status), players, options, joinOrder: data.joinOrder as string[] };
+  return { host: String(data.host), status: String(data.status), locked: Boolean(data.locked), players, options, joinOrder: data.joinOrder as string[] };
 }
 
 // Write as the departing/host player, under the existing Firestore Security Rules.

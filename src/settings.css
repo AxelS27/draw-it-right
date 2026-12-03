@@ -20,7 +20,8 @@
 .settings-header p { font-size: 9px; font-weight: 700; letter-spacing: 1.7px; color: #8b9c91; }
 .settings-header h3 { font-family: 'Fredoka', sans-serif; font-size: 30px; font-weight: 500; margin: 7px 0; }
 .settings-header span { color: #7b8e8d; font-size: 12px; line-height: 1.6; }
-.settings-close { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: #f0f2eb; color: #607b7b; }
+.settings-close { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: #e05a54; border: 1px solid #c7433d; color: #fff9ef; }
+.settings-close:hover:not(:disabled) { background: #ec6d67; }
 .settings-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 28px 32px; }
 .settings-profile-banner { display: flex; align-items: center; gap: 20px; padding: 20px; border: 1px solid #e3e8db; border-radius: 16px; background: #f2f5ec; }
 .settings-profile-avatar { width: 85px; height: 85px; flex-shrink: 0; background: #e1eadd; border: 3px solid #fff; border-radius: 22px; }
@@ -84,7 +85,7 @@
   .settings-sidebar nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .settings-sidebar nav button { justify-content: center; gap: 6px; min-height: 44px; padding: 10px 4px; font-size: 12px; border: 1px solid transparent; }
   .settings-sidebar nav button svg { flex-shrink: 0; width: 17px; }
-  .settings-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); background: #fff9eb; }
+  .settings-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); background: #e05a54; color: #fff9ef; }
   .settings-header { padding: 18px max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left)); }
   .settings-header p { display: none; }
   .settings-header h3 { margin: 0; font-size: 26px; }
