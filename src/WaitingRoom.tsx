@@ -11,8 +11,8 @@ import { matchRequest } from './match-api';
 import { useAudioScene } from './useAudio';
 import './waiting-room.css';
 
-type Props = { room: Room; uid: string; code: string; duration: string; busy: boolean; locking?: boolean; notice: string; onEdit: () => void; onCopy: (value: string, label: string) => Promise<void>; onAction: (action: 'settings' | 'lock' | 'start' | 'leave' | 'kick' | 'ban' | 'transfer' | 'close', value?: RoomOptions | string) => void };
-export function WaitingRoom({ room, uid, code, duration, busy, locking = false, notice, onEdit, onCopy, onAction }: Props) {
+type Props = { room: Room; uid: string; code: string; duration: string; busy: boolean; locking?: boolean; hidden?: boolean; notice: string; onEdit: () => void; onCopy: (value: string, label: string) => Promise<void>; onAction: (action: 'settings' | 'lock' | 'start' | 'leave' | 'kick' | 'ban' | 'transfer' | 'close', value?: RoomOptions | string) => void };
+export function WaitingRoom({ room, uid, code, duration, busy, locking = false, hidden = false, notice, onEdit, onCopy, onAction }: Props) {
   useAudioScene('waiting', 1);
   useEffect(() => { void matchRequest('/health').catch(() => undefined); }, []);
   const playerDialog = useRef<HTMLDialogElement>(null);
@@ -80,7 +80,7 @@ export function WaitingRoom({ room, uid, code, duration, busy, locking = false, 
 
   const selectedProfile = selected ? room.players[selected] : null;
   const leave = () => { if (!busy && (!isHost || count === 1 || window.confirm(`Leave room? ${room.players[nextHost(room.joinOrder, uid) ?? '']?.username ?? 'The next player'} will become host.`))) onAction('leave'); };
-  return <main className="waiting-page">
+  return <main className="waiting-page" hidden={hidden}>
     <div className="waiting-top">
       <div className="waiting-room-name"><button type="button" className="waiting-icon-button" aria-label="Leave room and return to lobby" onClick={leave}><ArrowLeft size={20}/></button><div><span>ROOM {room.status === 'started' ? '· MATCH STARTED' : '· WAITING FOR PLAYERS'}</span><h1 title={room.options.name || 'The doodle club'}>{room.options.name || 'The doodle club'}</h1></div></div>
       <div className="waiting-invite"><div><span>ROOM CODE</span><strong>{code}</strong></div><button type="button" className="waiting-icon-button" aria-label="Copy code" onClick={() => void onCopy(code, 'Code')}><Copy size={18}/></button><button type="button" className="waiting-icon-button waiting-copy-link" aria-label="Copy invite link" onClick={() => void onCopy(inviteUrl, 'Invite link')}><Link size={18}/></button><button ref={qrButton} type="button" className="waiting-icon-button" aria-label="Show invite QR code" aria-haspopup="dialog" onClick={() => qrDialog.current?.showModal()}><QrCode size={20}/></button></div>

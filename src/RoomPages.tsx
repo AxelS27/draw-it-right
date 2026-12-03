@@ -170,7 +170,7 @@ export function RoomPages({ path, profile, signedIn, ready, onLogin, onMatchActi
   }, [inLiveMatch, onMatchActive]);
 
   if (!ready || !signedIn || !profile || !uid) return <main className="room-page">{back}<section className="room-card room-empty"><h1>{!ready ? 'Just a moment…' : !signedIn ? 'Your party starts here' : 'Finish your player profile'}</h1><p>{!ready ? 'Checking your account.' : !signedIn ? 'Log in to join or create a room.' : 'Choose your name and avatar to continue.'}</p>{ready && !signedIn && <button type="button" className="room-primary" onClick={onLogin}>Log in to continue<ArrowRight size={18}/></button>}</section></main>;
-  if (isNew || (editing && room && code)) return <main className="room-page room-creator"><div className="room-topline">{isNew ? back : <button className="room-back" type="button" onClick={() => setEditing(false)}><ArrowLeft size={17}/>Back to room</button>}</div><div className="room-creator-layout"><RoomForm key={isNew ? 'new' : 'edit'} initial={isNew ? defaultRoomOptions : room!.options} editing={!isNew} busy={busy} onSubmit={saveRoom} onCancel={() => isNew ? navigate('/') : setEditing(false)}/></div><p className="room-notice" role="alert">{notice}</p></main>;
+  if (isNew) return <main className="room-page room-creator"><div className="room-topline">{back}</div><div className="room-creator-layout"><RoomForm key="new" initial={defaultRoomOptions} editing={false} busy={busy} onSubmit={saveRoom} onCancel={() => navigate('/')}/></div><p className="room-notice" role="alert">{notice}</p></main>;
   if (code && loading) return <main className="room-page"><div className="joining-backdrop" role="status" aria-live="polite"><div className="joining-popup"><LoaderCircle size={28} className="room-spinner" aria-hidden="true"/><strong>Finding your room…</strong><span>Connecting to {code}</span></div></div></main>;
   if (code && room && (((room.status === 'started' || (room.status === 'waiting' && stayOnFinal)) && room.players[uid]) || (room.status === 'closed' && startedRoom?.players[uid]))) return <LiveMatch key={`match-${code}-${matchRun}`} code={code} uid={uid} isHost={room.host === uid} hostInLobby={room.status === 'waiting'} roomClosed={room.status === 'closed'} options={room.options} activePlayers={room.players} onRematch={async () => { if (room.host === uid) await changeRoom(code, uid, 'reopen'); setStayOnFinal(false); }} onLeave={() => { setStayOnFinal(false); if (room.status === 'closed') navigate('/'); else void perform(() => changeRoom(code, uid, 'leave'), () => navigate('/')); }} onFinish={() => { setStayOnFinal(false); if (room.status === 'closed') navigate('/'); else void perform(() => changeRoom(code, uid, room.host === uid ? 'close' : 'leave'), () => navigate('/')); }}/>;
   if (!code || !room || room.status === 'closed') return <main className="room-page">{back}<section className="room-card room-empty"><h1>Room not found</h1><p>{notice || 'Double-check your invite code or create a new room.'}</p><button className="room-primary" onClick={() => navigate('/room/new')}>Create a room</button></section></main>;
@@ -182,15 +182,18 @@ export function RoomPages({ path, profile, signedIn, ready, onLogin, onMatchActi
     }
     return <main className="room-page">{back}<section className="room-card room-empty"><h1>{room.options.name || 'Couldn’t join room'}</h1><p>{Object.keys(room.players).length} / {room.options.capacity} players · {room.options.rounds} rounds · {formatDuration(room.options.timer)}{room.locked ? ' · Locked' : ''}</p>{canJoin && <button className="room-primary" disabled={busy} onClick={() => void perform(() => joinRoom(code, uid), () => setJoined(true))}>{busy ? 'Joining…' : 'Join room'}<ArrowRight size={18}/></button>}<p className="room-notice" role="alert">{notice || (room.banned.includes(uid) ? 'You were removed from this room.' : room.status !== 'waiting' && !room.options.lateJoin ? 'This match has started.' : room.locked ? 'Ask the host to unlock this room.' : Object.keys(room.players).length >= room.options.capacity ? 'This room is full.' : '')}</p></section></main>;
   }
-  return <WaitingRoom room={room} uid={uid} code={code} duration={formatDuration(room.options.timer)} busy={busy} locking={locking} notice={notice} onEdit={() => setEditing(true)} onCopy={copy} onAction={async (action, value) => {
-    if (action === 'lock') {
-      if (locking) return;
-      setLocking(true); setNotice('');
-      try { await changeRoom(code, uid, 'lock'); }
-      catch (error) { setNotice(roomError(error)); }
-      finally { setLocking(false); }
-      return;
-    }
-    void perform(async () => { if (action === 'start') await matchRequest('/health'); await changeRoom(code, uid, action, value); }, action === 'leave' || action === 'close' ? () => navigate('/') : undefined);
-  }}/>;
+  return <>
+    {editing && <main className="room-page room-creator"><div className="room-topline"><button className="room-back" type="button" onClick={() => setEditing(false)}><ArrowLeft size={17}/>Back to room</button></div><div className="room-creator-layout"><RoomForm key="edit" initial={room.options} editing busy={busy} onSubmit={saveRoom} onCancel={() => setEditing(false)}/></div><p className="room-notice" role="alert">{notice}</p></main>}
+    <WaitingRoom room={room} uid={uid} code={code} duration={formatDuration(room.options.timer)} busy={busy} locking={locking} hidden={editing} notice={notice} onEdit={() => setEditing(true)} onCopy={copy} onAction={async (action, value) => {
+      if (action === 'lock') {
+        if (locking) return;
+        setLocking(true); setNotice('');
+        try { await changeRoom(code, uid, 'lock'); }
+        catch (error) { setNotice(roomError(error)); }
+        finally { setLocking(false); }
+        return;
+      }
+      void perform(async () => { if (action === 'start') await matchRequest('/health'); await changeRoom(code, uid, action, value); }, action === 'leave' || action === 'close' ? () => navigate('/') : undefined);
+    }}/>
+  </>;
 }
