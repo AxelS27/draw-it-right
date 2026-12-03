@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Clock3, MessageCircle, Sparkles } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, LoaderCircle, MessageCircle, Sparkles, WifiOff } from 'lucide-react';
 import { DrawingCanvas, type DrawingCanvasHandle } from './DrawingCanvas';
 import type { AttackType, EventOfferKind, RoundEvent } from './match-api';
 import { RoomChat, useUnreadChat, type ChatMessage } from './RoomChat';
@@ -77,6 +77,7 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
   const draftController = useRef<AbortController | null>(null);
   const strokeDebounce = useRef<number | undefined>(undefined);
   const [livePrediction, setLivePrediction] = useState<LivePrediction | null>(null);
+  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'saved' | 'retrying'>('idle');
   const [eventDismissed, setEventDismissed] = useState(false);
   const [eventBusy, setEventBusy] = useState(false);
   const [eventMode, setEventMode] = useState<'personal' | 'all' | null>(null);
@@ -130,19 +131,24 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
     const controller = new AbortController();
     draftController.current = controller;
     draftBusy.current = true;
+    setSyncState('syncing');
     try {
       const prediction = await current.onDraft(image, controller.signal);
       if (controller.signal.aborted) return;
       if (image) {
         savedDraft.current = true;
         lastSentVersion.current = version;
+        setSyncState('saved');
         if (prediction) setLivePrediction(prediction);
       } else {
         lastSentVersion.current = version;
+        setSyncState('idle');
         setLivePrediction(null);
       }
     }
-    catch { /* Retry on the next interval. */ }
+    catch {
+      if (!controller.signal.aborted) setSyncState('retrying');
+    }
     finally {
       if (draftController.current === controller) {
         draftBusy.current = false;
@@ -229,6 +235,13 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
                 <Sparkles size={14}/> <strong>{livePrediction.class}</strong> · {Math.round(livePrediction.confidence * 100)}% · {livePrediction.points.toLocaleString()} pts
               </span>
             ) : <span className="drawing-live-ai">AI: waiting…</span>}
+            {!revealing && syncState !== 'idle' && (
+              <span className={`drawing-sync-pill is-${syncState}`}>
+                {syncState === 'syncing' ? <><LoaderCircle size={12} className="is-spinning"/> Syncing…</>
+                  : syncState === 'saved' ? <><Check size={12}/> Saved</>
+                  : <><WifiOff size={12}/> Retrying…</>}
+              </span>
+            )}
             {!revealing && curse && <span className="drawing-curse-pill">{ATTACK_LABELS[curse.type]} by {curse.attackerName}</span>}
           </div>
         )}

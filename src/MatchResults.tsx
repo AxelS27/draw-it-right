@@ -1,8 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { Crown } from 'lucide-react';
+import { ArrowLeft, Crown } from 'lucide-react';
 import { gameAudio } from './audio';
 import { AvatarPreview } from './AvatarPreview';
+import type { MatchResult } from './match-api';
+import type { Profile } from './profile';
 import type { RoundDrawing, RoundResult, Standing } from './preview-match';
 
 function DrawingCard({ drawing, rank, winner = false }: { drawing: RoundDrawing; rank: number; winner?: boolean }) {
@@ -99,4 +101,168 @@ export function FinalPodium({ standings, podiumKey }: { standings: Standing[]; p
       <Standings standings={standings} final/>
     </div>
   </div>;
+}
+
+export function MatchGallery({
+  results, players, order, uid, images, session, loadingImage, blankImage, onRequestImage, onBack,
+}: {
+  results: MatchResult[];
+  players: Record<string, Profile>;
+  order: string[];
+  uid: string;
+  images: Record<string, string>;
+  session: number;
+  loadingImage: string;
+  blankImage: string;
+  onRequestImage: (round: number, playerId: string) => void;
+  onBack: () => void;
+}) {
+  const [roundFilter, setRoundFilter] = useState<'all' | number>('all');
+  const [playerFilter, setPlayerFilter] = useState<string>('all');
+
+  const items = useMemo(() => {
+    const list: Array<{ round: number; prompt: string; playerId: string; username: string; isYou: boolean; points: number; prediction: string; confidence: number; submitted: boolean; image: string }> = [];
+    for (const r of results) {
+      if (roundFilter !== 'all' && r.round !== roundFilter) continue;
+      for (const playerId of order) {
+        if (playerFilter !== 'all' && playerId !== playerFilter) continue;
+        const entry = r.entries[playerId];
+        if (!entry) continue;
+        const key = `${session}:${r.round}:${playerId}`;
+        list.push({
+          round: r.round,
+          prompt: r.prompt,
+          playerId,
+          username: players[playerId]?.username ?? 'Player',
+          isYou: playerId === uid,
+          points: entry.points,
+          prediction: entry.prediction,
+          confidence: entry.confidence ?? 0,
+          submitted: entry.submitted,
+          image: entry.submitted ? (images[key] || loadingImage) : blankImage,
+        });
+      }
+    }
+    return list;
+  }, [results, roundFilter, playerFilter, order, players, uid, images, session, loadingImage, blankImage]);
+
+  useEffect(() => {
+    for (const item of items) {
+      if (item.submitted && !images[`${session}:${item.round}:${item.playerId}`]) {
+        onRequestImage(item.round, item.playerId);
+      }
+    }
+  }, [items, images, session, onRequestImage]);
+
+  return <>
+    <div className="match-section-heading">
+      <div><span>MATCH GALLERY</span><h2>All drawings from this match</h2></div>
+      <button type="button" className="room-secondary match-gallery-back" onClick={onBack}><ArrowLeft size={16}/>Back to podium</button>
+    </div>
+    <div className="match-gallery-filters">
+      <label>
+        <span>Round</span>
+        <select value={roundFilter} onChange={e => setRoundFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
+          <option value="all">All rounds ({results.length})</option>
+          {results.map(r => <option key={r.round} value={r.round}>Round {r.round}: {r.prompt}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>Player</span>
+        <select value={playerFilter} onChange={e => setPlayerFilter(e.target.value)}>
+          <option value="all">All players ({order.length})</option>
+          {order.map(id => <option key={id} value={id}>{players[id]?.username ?? 'Player'}{id === uid ? ' (you)' : ''}</option>)}
+        </select>
+      </label>
+    </div>
+    <div className="match-gallery">
+      {items.map(item => (
+        <article key={`${item.round}:${item.playerId}`} className={`result-drawing${item.isYou ? ' is-you' : ''}`}>
+          <div className="result-drawing-image">
+            <img src={item.image} alt={`${item.username}'s ${item.prompt}`} loading="lazy"/>
+            <span className="result-place">R{item.round} · {item.prompt}</span>
+          </div>
+          <div className="result-drawing-caption">
+            <span title={item.username}>{item.username}{item.isYou && <small> · you</small>}</span>
+            <strong>{item.points.toLocaleString()}<small> pts</small></strong>
+          </div>
+          {item.prediction && <div className="result-ai-prediction">{item.prediction}{item.submitted ? ` · ${Math.round(item.confidence * 100)}%` : ''}</div>}
+        </article>
+      ))}
+    </div>
+  </>;
+}
+
+export async function shareMatchCard(standings: Standing[]): Promise<'shared' | 'copied'> {
+  const top = standings.slice(0, 3).map((row, idx) => `${['🥇', '🥈', '🥉'][idx]} ${row.entrant.profile.username} (${row.total.toLocaleString()} pts)`).join(' · ');
+  const meIndex = standings.findIndex(row => row.entrant.isYou);
+  const me = meIndex >= 0 ? ` | My rank: #${meIndex + 1} (${standings[meIndex]!.total.toLocaleString()} pts)` : '';
+  const textSummary = `Draw It Right! Final Results: ${top}${me}`;
+
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 450;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createLinearGradient(0, 0, 800, 450);
+      grad.addColorStop(0, '#4c7895');
+      grad.addColorStop(0.6, '#355f80');
+      grad.addColorStop(1, '#294b69');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 800, 450);
+
+      ctx.fillStyle = '#fff9ed';
+      ctx.font = '700 36px sans-serif';
+      ctx.fillText('Draw It Right! - Final Podium', 44, 68);
+      ctx.fillStyle = '#ffe2a5';
+      ctx.font = '600 18px sans-serif';
+      ctx.fillText(`${standings.length} players`, 44, 100);
+
+      const medals = ['#1', '#2', '#3'];
+      const colors = ['#ffd479', '#dce7ec', '#e5b899'];
+      standings.slice(0, 3).forEach((row, idx) => {
+        const y = 140 + idx * 72;
+        ctx.fillStyle = '#ffffff18';
+        ctx.beginPath();
+        ctx.roundRect(44, y, 712, 56, 14);
+        ctx.fill();
+        ctx.fillStyle = colors[idx]!;
+        ctx.font = '700 22px sans-serif';
+        ctx.fillText(medals[idx]!, 66, y + 36);
+        ctx.fillStyle = '#fff9ef';
+        ctx.font = '600 22px sans-serif';
+        ctx.fillText(`${row.entrant.profile.username}${row.entrant.isYou ? ' (you)' : ''}`, 118, y + 36);
+        ctx.fillStyle = '#ffe2a5';
+        ctx.font = '700 22px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${row.total.toLocaleString()} pts`, 734, y + 36);
+        ctx.textAlign = 'left';
+      });
+
+      if (meIndex >= 0) {
+        ctx.fillStyle = '#d2e2e8';
+        ctx.font = '600 18px sans-serif';
+        ctx.fillText(`Your finish: #${meIndex + 1} with ${standings[meIndex]!.total.toLocaleString()} pts`, 44, 398);
+      }
+
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (blob) {
+        const file = new File([blob], 'draw-it-right-result.png', { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Draw It Right!', text: textSummary });
+          return 'shared';
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'draw-it-right-result.png';
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+    }
+  } catch { /* Fall back to clipboard text below. */ }
+
+  await navigator.clipboard.writeText(textSummary).catch(() => undefined);
+  return 'copied';
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { reactionSymbols, roomError, sendReaction, watchReactions, type ReactionSymbol } from './rooms';
+import { reactionSymbols, roomError, type ReactionSymbol } from './rooms';
+import { sendRoomReaction, watchRoomReactions } from './room-realtime';
 import type { Profile } from './profile';
 
 const labels = ['Wave', 'Laugh', 'Fire', 'Love', 'Celebrate'] as const;
@@ -29,11 +30,11 @@ export function RoomReactions({ code, uid, players, edgesOnly = false }: { code:
   }
 
   useEffect(() => {
-    const unsubscribe = watchReactions(code, (sender, symbol) => {
+    const unsubscribe = watchRoomReactions(code, (sender, symbol) => {
       if (sender === uid) return;
       const name = playersRef.current[sender]?.username ?? 'Player';
       spawn(name, symbol);
-    }, setError);
+    });
     const timer = window.setInterval(() => {
       setActive(current => current.some(item => item.expires <= Date.now()) ? current.filter(item => item.expires > Date.now()) : current);
     }, 2000);
@@ -47,7 +48,7 @@ export function RoomReactions({ code, uid, players, edgesOnly = false }: { code:
     setCooldown(5);
     spawn('You', symbol);
     setError('');
-    try { await sendReaction(code, uid, symbol); }
+    try { await sendRoomReaction(code, symbol); }
     catch (failure) { setError(roomError(failure)); }
   }
 
