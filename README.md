@@ -15,7 +15,11 @@ Play directly in your browser on desktop, tablet, or phone: **[drawitright.verce
 - Pick a short display name and customize your starter avatar (character, color, expression, and accessory).
 - Earn coins by playing matches and visit **The Doodle Shop** to unlock new looks (all items are purely cosmetic!).
 
-![The Doodle Shop and Avatar Preview](docs/images/shop.png)
+| Pick Your Username | Customize Your Character |
+| :---: | :---: |
+| <img src="docs/images/setup-username.jpg" alt="Pick your username" width="420"/> | <img src="docs/images/setup-character.jpg" alt="Customize your character" width="420"/> |
+| **The Doodle Shop (Colors & Preview)** | **The Doodle Shop (Accessories)** |
+| <img src="docs/images/shop-colors.jpg" alt="The Doodle Shop colors and live preview" width="420"/> | <img src="docs/images/shop.png" alt="The Doodle Shop accessories" width="420"/> |
 
 ### 2. Create or Join a Room
 Once you're in the lobby, you have three easy ways to jump into a game:
@@ -23,14 +27,20 @@ Once you're in the lobby, you have three easy ways to jump into a game:
 - **Browse Servers:** View active rooms without needing a code, filter by **Open slots** or **Locked**, and sort by player count.
 - **Enter a Room Code / Scan QR:** Type a 6-digit room code from a friend or open their invite link directly.
 
-<p align="center">
-  <img src="docs/images/mobile-landing.png" alt="Draw It Right! mobile view" width="320"/>
-</p>
+| Main Lobby | Create Room Settings |
+| :---: | :---: |
+| <img src="docs/images/lobby-desktop.jpg" alt="Main Lobby on desktop" width="420"/> | <img src="docs/images/create-room.jpg" alt="Create Room settings" width="420"/> |
+| **Browse Active Servers** | **Play on Mobile & Tablet** |
+| <img src="docs/images/available-servers.jpg" alt="Available servers browser" width="420"/> | <img src="docs/images/mobile-landing.png" alt="Draw It Right! mobile view" width="220"/> |
 
 ### 3. Hang Out in the Waiting Room
 - Share your 6-digit room code, invite link, or QR code with friends.
 - Chat in real time and send floating emoji reactions (`👋`, `😂`, `🔥`, `❤️`, `🎉`) while waiting for everyone to arrive.
 - Hosts can **Lock/Unlock** the room, **Edit room** settings, manage players, and press **Start game** once at least 2 players are ready.
+
+| Waiting Room & Live Chat | QR Code Invite |
+| :---: | :---: |
+| <img src="docs/images/waiting-room.jpg" alt="Waiting room with players and room chat" width="420"/> | <img src="docs/images/qr-invite.jpg" alt="Scan QR code to join the room" width="420"/> |
 
 ### 4. Draw Fast & Beat the AI
 - **Prompt Reveal (3 seconds):** Everyone sees the exact same prompt (for example, *cat*, *rocket*, *pizza*, or *The Eiffel Tower*).
@@ -38,10 +48,18 @@ Once you're in the lobby, you have three easy ways to jump into a game:
 - **Live AI Guesses:** As you draw, the AI continuously predicts what your sketch looks like so you know if you're on the right track.
 - **Surprise Events & Sabotages:** Some rounds trigger secret event cards! Choose a **Chaos Twist** for the whole room (like *Speed Blitz*, *2x Points*, or *Precision*) or send a **Random Sabotage** curse (*Upside Down*, *Shake*, *Mirror*, *Ghost Ink*, *No Undo*, *One Line*, and more) to shake up other artists.
 
+<p align="center">
+  <img src="docs/images/drawing-round.jpg" alt="Drawing round with live AI guess" width="760"/>
+</p>
+
 ### 5. Results, Leaderboard & Final Podium
 - **Round Results:** See your own drawing, what the AI guessed, its confidence score, and the top drawings of the round.
 - **Leaderboard:** Track cumulative points across every round. Hosts can click **Next** anytime to keep the party moving faster.
 - **Final Podium:** Celebrate the top 3 winners with confetti, explore every drawing from the match in the **View Drawings** gallery (filterable by round and player), download or share a **Share Result** card, or hit **Play Again** for an instant rematch!
+
+| Round Results | Leaderboard | Final Podium |
+| :---: | :---: | :---: |
+| <img src="docs/images/round-results.jpg" alt="Round results showing top drawings" width="280"/> | <img src="docs/images/leaderboard.jpg" alt="Cumulative leaderboard" width="280"/> | <img src="docs/images/final-podium.jpg" alt="Final podium celebration" width="280"/> |
 
 ---
 
