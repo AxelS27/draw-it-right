@@ -8,7 +8,7 @@ type FloatingReaction = { id: number; symbol: ReactionSymbol; name: string; left
 
 export function RoomReactions({ code, uid, players, edgesOnly = false }: { code: string; uid: string; players: Record<string, Profile>; edgesOnly?: boolean }) {
   const [active, setActive] = useState<FloatingReaction[]>([]);
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldown, setCooldown] = useState(false);
   const [error, setError] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const nextId = useRef(0);
@@ -17,8 +17,8 @@ export function RoomReactions({ code, uid, players, edgesOnly = false }: { code:
   playersRef.current = players;
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown(c => Math.max(0, c - 1)), 1000);
+    if (!cooldown) return;
+    const timer = window.setTimeout(() => setCooldown(false), 500);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
@@ -43,9 +43,9 @@ export function RoomReactions({ code, uid, players, edgesOnly = false }: { code:
 
   async function react(symbol: ReactionSymbol) {
     const now = Date.now();
-    if (now - lastSent.current < 5000) return;
+    if (now - lastSent.current < 500) return;
     lastSent.current = now;
-    setCooldown(5);
+    setCooldown(true);
     spawn('You', symbol);
     setError('');
     try { await sendRoomReaction(code, symbol); }
@@ -57,7 +57,7 @@ export function RoomReactions({ code, uid, players, edgesOnly = false }: { code:
       {active.map(item => <div key={item.id} className="waiting-floating-reaction" style={{ left: `${item.left}%`, '--drift': `${item.drift}px` } as CSSProperties} onAnimationEnd={() => setActive(current => current.filter(reaction => reaction.id !== item.id))}><span>{item.symbol}</span><small>{item.name}</small></div>)}
     </div>
     <section className="waiting-reaction-dock" aria-label="Room reactions">
-      <div className="waiting-reaction-buttons">{reactionSymbols.map((symbol, index) => <button key={symbol} type="button" disabled={cooldown > 0} aria-label={`React with ${labels[index]!.toLowerCase()}`} title={cooldown > 0 ? `Wait ${cooldown}s` : labels[index]} onClick={() => void react(symbol)}>{symbol}</button>)}</div>
+      <div className="waiting-reaction-buttons">{reactionSymbols.map((symbol, index) => <button key={symbol} type="button" disabled={cooldown} aria-label={`React with ${labels[index]!.toLowerCase()}`} title={cooldown ? 'Wait a moment' : labels[index]} onClick={() => void react(symbol)}>{symbol}</button>)}</div>
     </section>
     {error && <p className="waiting-reaction-error" role="alert">{error}</p>}
     <span className="sr-only" role="status">{announcement}</span>

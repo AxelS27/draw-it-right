@@ -62,7 +62,7 @@ export function useUnreadChat(messages: ChatMessage[], dialogRef: RefObject<HTML
 export function RoomChat({ messages, onSend, onClose, live = false }: { messages: ChatMessage[]; onSend: (text: string) => void | Promise<void>; onClose?: () => void; live?: boolean }) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldown, setCooldown] = useState(false);
   const [error, setError] = useState('');
   const log = useRef<HTMLDivElement>(null);
   const seenCount = useRef<number | null>(null);
@@ -79,19 +79,19 @@ export function RoomChat({ messages, onSend, onClose, live = false }: { messages
     seenCount.current = messages.length;
   }, [messages]);
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown(c => Math.max(0, c - 1)), 1000);
+    if (!cooldown) return;
+    const timer = window.setTimeout(() => setCooldown(false), 500);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.trim() || sending || cooldown > 0) return;
+    if (!draft.trim() || sending || cooldown) return;
     setSending(true);
     setError('');
     try {
       await onSend(draft.trim().slice(0, 160));
       setDraft('');
-      setCooldown(5);
+      setCooldown(true);
     }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Couldn’t send. Try again.'); }
     finally { setSending(false); }
@@ -108,6 +108,6 @@ export function RoomChat({ messages, onSend, onClose, live = false }: { messages
       })}
     </div>
     {error && <p className="waiting-chat-error" role="alert">{error}</p>}
-    <form className="waiting-chat-form" onSubmit={event => void submit(event)}><label className="sr-only" htmlFor={onClose ? 'mobile-chat-message' : 'chat-message'}>Message</label><input id={onClose ? 'mobile-chat-message' : 'chat-message'} value={draft} maxLength={160} placeholder={cooldown > 0 ? `Wait ${cooldown}s to chat…` : 'Say hello…'} autoComplete="off" onChange={event => setDraft(event.target.value)}/><button type="submit" aria-label="Send message" disabled={!draft.trim() || sending || cooldown > 0}>{cooldown > 0 ? cooldown : <Send size={18}/>}</button></form>
+    <form className="waiting-chat-form" onSubmit={event => void submit(event)}><label className="sr-only" htmlFor={onClose ? 'mobile-chat-message' : 'chat-message'}>Message</label><input id={onClose ? 'mobile-chat-message' : 'chat-message'} value={draft} maxLength={160} placeholder="Say hello…" autoComplete="off" onChange={event => setDraft(event.target.value)}/><button type="submit" aria-label="Send message" disabled={!draft.trim() || sending || cooldown}><Send size={18}/></button></form>
   </section>;
 }
