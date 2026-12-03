@@ -31,7 +31,7 @@ Once you're in the lobby, you have three easy ways to jump into a game:
 | :---: | :---: |
 | <img src="docs/images/lobby-desktop.jpg" alt="Main Lobby on desktop" width="420"/> | <img src="docs/images/create-room.jpg" alt="Create Room settings" width="420"/> |
 | **Browse Active Servers** | **Play on Mobile & Tablet** |
-| <img src="docs/images/available-servers.jpg" alt="Available servers browser" width="420"/> | <img src="docs/images/mobile-landing.png" alt="Draw It Right! mobile view" width="220"/> |
+| <img src="docs/images/available-servers.jpg" alt="Available servers browser" width="420"/> | <img src="docs/images/mobile-lobby.jpg" alt="Draw It Right! mobile lobby view" width="220"/> |
 
 ### 3. Hang Out in the Waiting Room
 - Share your 6-digit room code, invite link, or QR code with friends.
