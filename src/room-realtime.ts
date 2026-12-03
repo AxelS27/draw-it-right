@@ -2,12 +2,15 @@ import { reactionSymbols, type LiveMessage, type ReactionSymbol } from './rooms'
 
 type ChatListener = (messages: LiveMessage[]) => void;
 type ReactionListener = (sender: string, symbol: ReactionSymbol) => void;
+type PresenceListener = (online: Set<string>) => void;
 
 type RoomRealtimeChannel = {
   socket: WebSocket | null;
   messages: LiveMessage[];
+  online: Set<string>;
   chatListeners: Set<ChatListener>;
   reactionListeners: Set<ReactionListener>;
+  presenceListeners: Set<PresenceListener>;
 };
 
 const channels = new Map<string, RoomRealtimeChannel>();
@@ -15,7 +18,7 @@ const channels = new Map<string, RoomRealtimeChannel>();
 function getChannel(code: string): RoomRealtimeChannel {
   let channel = channels.get(code);
   if (!channel) {
-    channel = { socket: null, messages: [], chatListeners: new Set(), reactionListeners: new Set() };
+    channel = { socket: null, messages: [], online: new Set(), chatListeners: new Set(), reactionListeners: new Set(), presenceListeners: new Set() };
     channels.set(code, channel);
   }
   return channel;
@@ -40,7 +43,7 @@ export function attachPresenceSocket(code: string, socket: WebSocket): () => voi
 
   const onMessage = (event: MessageEvent) => {
     if (typeof event.data !== 'string') return;
-    let payload: { type?: unknown; messages?: unknown; message?: unknown; sender?: unknown; symbol?: unknown };
+    let payload: { type?: unknown; messages?: unknown; message?: unknown; sender?: unknown; symbol?: unknown; online?: unknown };
     try { payload = JSON.parse(event.data) as typeof payload; }
     catch { return; }
 
@@ -60,6 +63,9 @@ export function attachPresenceSocket(code: string, socket: WebSocket): () => voi
       const sender = payload.sender;
       const symbol = payload.symbol as ReactionSymbol;
       channel.reactionListeners.forEach(listener => listener(sender, symbol));
+    } else if (payload.type === 'presence-list' && Array.isArray(payload.online)) {
+      channel.online = new Set(payload.online.filter((id): id is string => typeof id === 'string'));
+      channel.presenceListeners.forEach(listener => listener(channel.online));
     }
   };
 
@@ -89,6 +95,13 @@ export function watchRoomReactions(code: string, onReaction: ReactionListener): 
   const channel = getChannel(code);
   channel.reactionListeners.add(onReaction);
   return () => { channel.reactionListeners.delete(onReaction); };
+}
+
+export function watchRoomPresence(code: string, onPresence: PresenceListener): () => void {
+  const channel = getChannel(code);
+  channel.presenceListeners.add(onPresence);
+  onPresence(channel.online);
+  return () => { channel.presenceListeners.delete(onPresence); };
 }
 
 export async function sendRoomReaction(code: string, symbol: ReactionSymbol): Promise<void> {

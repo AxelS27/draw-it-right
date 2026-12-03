@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Clock3, Images, LoaderCircle, MessageCircle, Share2, Sparkles, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Clock3, Images, LoaderCircle, MessageCircle, Share2, Sparkles, Trophy } from 'lucide-react';
 import { ATTACK_LABELS, DrawingRound, EVENT_LABELS } from './DrawingRound';
 import { RoomChat, useUnreadChat, type ChatMessage } from './RoomChat';
 import { FinalPodium, MatchGallery, RoundGallery, shareMatchCard, Standings } from './MatchResults';
@@ -29,6 +29,7 @@ export function LiveMatch({ code, uid, isHost = false, hostInLobby = false, room
   const logSeq = useRef(0);
   const [chatError, setChatError] = useState('');
   const [rematching, setRematching] = useState(false);
+  const [skipping, setSkipping] = useState(false);
   const [shared, setShared] = useState<'shared' | 'copied' | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const requestedImages = useRef(new Set<string>());
@@ -266,7 +267,25 @@ export function LiveMatch({ code, uid, isHost = false, hostInLobby = false, room
             ) : <FinalPodium key={state.session} podiumKey={`${code}:${state.session}`} standings={standings}/>
           ) : null}
       </div>
-      {(state.phase === 'leaderboard' || state.phase === 'results') && <div className="match-stage-countdown"><div><span>Up next: <strong>{state.phase === 'results' ? (state.round === state.rounds ? 'Final podium' : 'Leaderboard') : state.round === state.rounds ? 'Final podium' : 'Next round'}</strong></span><span className="match-stage-time" role="timer"><Clock3 size={18}/>{seconds}s</span></div><progress max={state.phase === 'results' ? 15 : 10} value={remainingSeconds} aria-label="Time remaining before the next section"/></div>}
+      {(state.phase === 'leaderboard' || state.phase === 'results') && (
+        <div className="match-stage-countdown">
+          <div>
+            <span>Up next: <strong>{state.phase === 'results' ? (state.round === state.rounds ? 'Final podium' : 'Leaderboard') : state.round === state.rounds ? 'Final podium' : 'Next round'}</strong></span>
+            <span className="match-stage-controls">
+              <span className="match-stage-time" role="timer"><Clock3 size={18}/>{seconds}s</span>
+              {isHost && (
+                <button type="button" className="match-next-button" disabled={skipping} onClick={() => {
+                  setSkipping(true);
+                  void matchRequest(`/rooms/${code}/next`, {}, { timeoutMs: 5000 }).catch(() => undefined).finally(() => setSkipping(false));
+                }}>
+                  Next <ArrowRight size={15}/>
+                </button>
+              )}
+            </span>
+          </div>
+          <progress max={state.phase === 'results' ? 15 : 10} value={remainingSeconds} aria-label="Time remaining before the next section"/>
+        </div>
+      )}
       {state.phase === 'final' && (
         <div className="match-actions">
           <div className="match-action-buttons">

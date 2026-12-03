@@ -3,7 +3,7 @@ import { ArrowLeft, Copy, Crown, Link, LockKeyhole, MessageCircle, QrCode, Setti
 import { QRCodeSVG } from 'qrcode.react';
 import { AvatarPreview } from './AvatarPreview';
 import { roomError, type LiveMessage, type Room, type RoomOptions } from './rooms';
-import { sendRoomChat, watchRoomChat } from './room-realtime';
+import { sendRoomChat, watchRoomChat, watchRoomPresence } from './room-realtime';
 import { RoomChat, useUnreadChat, type ChatMessage } from './RoomChat';
 import { RoomReactions } from './RoomReactions';
 import { nextHost } from './room-order';
@@ -21,6 +21,7 @@ export function WaitingRoom({ room, uid, code, duration, busy, notice, onEdit, o
   const qrButton = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [messages, setMessages] = useState<LiveMessage[]>([]);
+  const [onlineUids, setOnlineUids] = useState<Set<string>>(() => new Set());
   const [roomLogs, setRoomLogs] = useState<{ id: string; text: string; at: number }[]>([]);
   const [chatError, setChatError] = useState('');
   const prevPlayers = useRef<Record<string, typeof room.players[string]> | null>(null);
@@ -53,6 +54,7 @@ export function WaitingRoom({ room, uid, code, duration, busy, notice, onEdit, o
   const { unread, openChat, closeChat, onDialogClose } = useUnreadChat(chatMessages, chatDialog);
 
   useEffect(() => watchRoomChat(code, setMessages), [code]);
+  useEffect(() => watchRoomPresence(code, setOnlineUids), [code]);
   useEffect(() => {
     if (!prevPlayers.current) {
       prevPlayers.current = room.players;
@@ -95,7 +97,10 @@ export function WaitingRoom({ room, uid, code, duration, busy, notice, onEdit, o
         <span>{room.options.lateJoin ? 'Late join on' : 'No late join'}</span>
       </div>
       <div className="waiting-player-grid">
-        {players.map(([id, player]) => <button type="button" key={id} className={`waiting-player${id === room.host ? ' is-host' : ''}`} aria-label={`${player.username}${id === room.host ? ', host' : ''}${id === uid ? ', you' : ''}`} onClick={() => setSelected(id)}>{id === room.host && <Crown className="waiting-crown" size={13} aria-hidden="true"/>}<AvatarPreview avatar={player.avatar}/><span>{player.username}{id === uid && <small> · you</small>}</span></button>)}
+        {players.map(([id, player]) => {
+          const isOnline = id === uid || onlineUids.size === 0 || onlineUids.has(id);
+          return <button type="button" key={id} className={`waiting-player${id === room.host ? ' is-host' : ''}`} aria-label={`${player.username}${id === room.host ? ', host' : ''}${id === uid ? ', you' : ''}, ${isOnline ? 'connected' : 'reconnecting'}`} onClick={() => setSelected(id)}><span className={`waiting-presence-dot${isOnline ? ' is-online' : ''}`} title={isOnline ? 'Connected' : 'Reconnecting'} aria-hidden="true"/>{id === room.host && <Crown className="waiting-crown" size={13} aria-hidden="true"/>}<AvatarPreview avatar={player.avatar}/><span>{player.username}{id === uid && <small> · you</small>}</span></button>;
+        })}
       </div><div className="waiting-crew-footer"><span><Crown size={13}/>{isHost ? 'You’re the host' : `${room.players[room.host]?.username ?? 'Host'} is hosting`}</span><span>{room.status === 'waiting' ? 'Waiting for players' : 'Match started'}</span><button type="button" className="waiting-mobile-chat-button" onClick={openChat}><MessageCircle size={16}/>Chat{unread > 0 && <span className="chat-unread-badge" aria-label={`${unread} unread messages`}>{unread > 9 ? '9+' : unread}</span>}</button></div>
     </section>{room.options.reactions && room.status === 'waiting' && <RoomReactions code={code} uid={uid} players={room.players}/>}</div><aside className="waiting-chat-desktop waiting-live-sidebar"><RoomChat live messages={chatMessages} onSend={send}/>{chatError && <p className="waiting-chat-error" role="alert">{chatError}</p>}</aside></div>
     <div className="waiting-bottom"><div className="waiting-start"><button className="room-secondary waiting-leave-room" type="button" disabled={busy} onClick={leave}>Leave room</button>{isHost && <button className="room-secondary waiting-end-room" type="button" disabled={busy} onClick={() => { if (window.confirm('End this room for everyone?')) onAction('close'); }}>End room</button>}{isHost && room.status === 'waiting' && <button type="button" className="waiting-settings" onClick={onEdit}><Settings2 size={18}/>Edit room</button>}</div>{isHost && room.status === 'waiting' && <div className="waiting-start"><span>{count < 2 ? 'Need at least 2 players' : 'Everyone ready?'}</span><button className="room-primary" type="button" disabled={busy || count < 2} onClick={() => onAction('start')}>Start game</button></div>}</div>

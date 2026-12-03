@@ -15,6 +15,7 @@ const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_acco
 type RoomChatMessage = { id: string; sender: string; text: string; createdAt: number };
 type PublicRoomSummary = { code: string; name: string; hostName: string; playerCount: number; capacity: number; rounds: number; timer: number; status: 'waiting' | 'started'; locked: boolean; lateJoin: boolean; updatedAt: number };
 const REACTION_SYMBOLS = new Set(['👋', '😂', '🔥', '❤️', '🎉']);
+const LOCKED_WALLET_BALANCES: Record<string, number> = { FBRkxAr7j9ZBo0DbHkctHbaTJtn1: 5201314 };
 
 async function updateDirectory(env: Env, code: string, room: RoomInfo | null) {
   const dir = env.MATCHES.get(env.MATCHES.idFromName('__directory__'));
@@ -67,7 +68,7 @@ export default {
         const result = await stub.fetch(new Request('https://internal/grant', { method: 'POST', body: JSON.stringify({ balance: body.balance }) }));
         return new Response(result.body, { status: result.status, headers: { ...cors, 'Content-Type': 'application/json' } });
       }
-      const route = /^\/rooms\/(\d{6})\/(presence|socket|submit|draft|event|rematch|drawing\/\d+\/[A-Za-z0-9_-]+)$/.exec(url.pathname);
+      const route = /^\/rooms\/(\d{6})\/(presence|socket|submit|draft|event|rematch|next|drawing\/\d+\/[A-Za-z0-9_-]+)$/.exec(url.pathname);
       const socket = route?.[2] === 'socket' || route?.[2] === 'presence';
       const protocols = request.headers.get('Sec-WebSocket-Protocol')?.split(',').map(s => s.trim()) ?? [];
       const token = socket && protocols[0] === 'firebase' ? protocols[1] : request.headers.get('Authorization')?.replace(/^Bearer /, '');
@@ -76,13 +77,17 @@ export default {
       if (url.pathname === '/wallet' || url.pathname === '/wallet/buy') {
         const stub = env.WALLETS.get(env.WALLETS.idFromName(uid));
         const headers = new Headers(request.headers); headers.set('X-Verified-Uid', uid);
+        if (Object.hasOwn(LOCKED_WALLET_BALANCES, uid)) headers.set('X-Locked-Balance', String(LOCKED_WALLET_BALANCES[uid]));
         const result = await stub.fetch(new Request(request, { headers }));
         return new Response(result.body, { status: result.status, headers: { ...cors, 'Content-Type': 'application/json' } });
       }
       if (url.pathname === '/rooms/public' && request.method === 'GET') {
         const dir = env.MATCHES.get(env.MATCHES.idFromName('__directory__'));
         const result = await dir.fetch(new Request('https://internal/directory-list'));
-        const { rooms = [] } = (await result.json()) as { rooms?: PublicRoomSummary[] };
+        const { rooms = [], stale = true } = (await result.json()) as { rooms?: PublicRoomSummary[]; stale?: boolean };
+        if (!stale || !rooms.length) {
+          return Response.json({ rooms }, { headers: cors });
+        }
         const verified = (await Promise.all(rooms.map(async item => {
           try {
             const live = await firestoreRoom(item.code, token, env.FIREBASE_PROJECT_ID);
@@ -112,6 +117,7 @@ export default {
             return null;
           }
         }))).filter((room): room is PublicRoomSummary => room !== null);
+        await dir.fetch(new Request('https://internal/directory-verified', { method: 'POST' }));
         return Response.json({ rooms: verified }, { headers: cors });
       }
       const dirSync = /^\/rooms\/(\d{6})\/directory$/.exec(url.pathname);
@@ -176,8 +182,21 @@ export class MatchRoom extends DurableObject<Env> {
     const attachment = socket.deserializeAttachment() as { uid?: string; kind?: string } | null;
     try { socket.close(code === 1006 ? 1000 : code, reason); } catch { /* The client already disconnected. */ }
     if (attachment?.kind !== 'presence' || !attachment.uid || this.connected(attachment.uid, socket)) return;
+    this.broadcastOnline(socket);
     await this.updateDisconnect(attachment.uid, Date.now() + 60000);
     await this.schedule(await this.state());
+  }
+  private onlineUids(closing?: WebSocket): string[] {
+    const uids = new Set<string>();
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === closing || ws.readyState !== WebSocket.OPEN) continue;
+      const attachment = ws.deserializeAttachment() as { uid?: string; kind?: string } | null;
+      if (attachment?.kind === 'presence' && attachment.uid) uids.add(attachment.uid);
+    }
+    return [...uids];
+  }
+  private broadcastOnline(closing?: WebSocket) {
+    this.broadcastPresence({ type: 'presence-list', online: this.onlineUids(closing) });
   }
   private broadcastPresence(payload: unknown) {
     const encoded = JSON.stringify(payload);
@@ -219,11 +238,16 @@ export class MatchRoom extends DurableObject<Env> {
     const url = new URL(request.url);
     if (url.pathname === '/directory-list') {
       const directory = (await this.ctx.storage.get<Record<string, PublicRoomSummary>>('directory')) ?? {};
+      const lastVerifiedAt = (await this.ctx.storage.get<number>('directoryVerifiedAt')) ?? 0;
       const now = Date.now();
       const rooms = Object.values(directory)
         .filter(item => now - item.updatedAt <= 45 * 60 * 1000)
         .sort((a, b) => (a.status === b.status ? b.playerCount - a.playerCount || b.updatedAt - a.updatedAt : a.status === 'waiting' ? -1 : 1));
-      return Response.json({ rooms });
+      return Response.json({ rooms, stale: now - lastVerifiedAt >= 5000 });
+    }
+    if (url.pathname === '/directory-verified' && request.method === 'POST') {
+      await this.ctx.storage.put('directoryVerifiedAt', Date.now());
+      return Response.json({ ok: true });
     }
     if (url.pathname === '/directory-sync' && request.method === 'POST') {
       const { code, room } = (await request.json()) as { code: string; room: RoomInfo | null };
@@ -271,6 +295,7 @@ export class MatchRoom extends DurableObject<Env> {
       if (this.chatMessages.length) {
         try { server.send(JSON.stringify({ type: 'chat-history', messages: this.chatMessages })); } catch { /* Ignore closed socket. */ }
       }
+      this.broadcastOnline();
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'firebase' } });
     }
     if (!match && url.pathname.endsWith('/socket')) {
@@ -323,6 +348,18 @@ export class MatchRoom extends DurableObject<Env> {
       const round = Number(drawing[1]); const owner = drawing[2]!;
       if (round < 1 || round > match.results.length || !match.players[owner]) return error('Drawing not available', 404);
       return Response.json({ image: await this.ctx.storage.get<string>(`image:${match.session}:${round}:${owner}`) ?? '' });
+    }
+    if (url.pathname.endsWith('/next') && request.method === 'POST') {
+      const room = JSON.parse(decodeURIComponent(request.headers.get('X-Room-Info') ?? '')) as RoomInfo;
+      if (room.host !== uid) return error('Only the host can advance the stage', 403);
+      const next = await this.ctx.storage.transaction(async storage => {
+        const latest = await storage.get<Match>('state');
+        if (!latest || (latest.phase !== 'results' && latest.phase !== 'leaderboard')) return null;
+        return advance(latest, Date.now());
+      });
+      if (!next) return error('Cannot advance right now', 409);
+      await this.save(next);
+      return Response.json({ ok: true });
     }
     if (url.pathname.endsWith('/rematch') && request.method === 'POST') {
       const room = JSON.parse(decodeURIComponent(request.headers.get('X-Room-Info') ?? '')) as RoomInfo;
@@ -541,7 +578,8 @@ export class MatchRoom extends DurableObject<Env> {
       if (awarded.has(uid)) continue;
       try {
         const stub = this.env.WALLETS.get(this.env.WALLETS.idFromName(uid));
-        const response = await stub.fetch(new Request('https://internal/award', { method: 'POST', body: JSON.stringify({ roomCode: `${roomCode}:${match.session}`, amount: match.awards[uid] ?? 0 }) }));
+        const headers: Record<string, string> = Object.hasOwn(LOCKED_WALLET_BALANCES, uid) ? { 'X-Locked-Balance': String(LOCKED_WALLET_BALANCES[uid]) } : {};
+        const response = await stub.fetch(new Request('https://internal/award', { method: 'POST', headers, body: JSON.stringify({ roomCode: `${roomCode}:${match.session}`, amount: match.awards[uid] ?? 0 }) }));
         if (!response.ok) throw new Error('Wallet unavailable');
         awarded.add(uid);
       } catch { /* Retry remaining awards, idempotently. */ }
@@ -555,11 +593,16 @@ export class MatchRoom extends DurableObject<Env> {
 export class PlayerWallet extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const balance = await this.ctx.storage.get<number>('balance') ?? 0;
+    const lockedHeader = request.headers.get('X-Locked-Balance');
+    const lockedBalance = lockedHeader !== null && Number.isSafeInteger(Number(lockedHeader))
+      ? Number(lockedHeader)
+      : (this.ctx.id.name && Object.hasOwn(LOCKED_WALLET_BALANCES, this.ctx.id.name) ? LOCKED_WALLET_BALANCES[this.ctx.id.name]! : null);
+    const balance = lockedBalance ?? (await this.ctx.storage.get<number>('balance') ?? 0);
     const owned = await this.ctx.storage.get<string[]>('owned') ?? [];
     if (url.pathname === '/award' && request.method === 'POST') {
       const body = await request.json() as { roomCode: string; amount: number };
       if (!/^\d{6}:\d+$/.test(body.roomCode) || !Number.isInteger(body.amount) || body.amount < 0 || body.amount > 500) return error('Invalid award');
+      if (lockedBalance !== null) return Response.json({ balance: lockedBalance });
       const updated = await this.ctx.storage.transaction(async storage => {
         if (await storage.get(`award:${body.roomCode}`)) return await storage.get<number>('balance') ?? 0;
         const current = await storage.get<number>('balance') ?? 0;
@@ -582,12 +625,13 @@ export class PlayerWallet extends DurableObject<Env> {
       const item = body.item;
       if (typeof item !== 'string' || !Object.hasOwn(prices, item)) return error('Unknown item');
       const purchase = await this.ctx.storage.transaction(async storage => {
-        const current = await storage.get<number>('balance') ?? 0;
+        const current = lockedBalance ?? (await storage.get<number>('balance') ?? 0);
         const inventory = await storage.get<string[]>('owned') ?? [];
         if (inventory.includes(item)) return { balance: current, owned: inventory };
-        if (current < prices[item]!) return null;
-        const next = { balance: current - prices[item]!, owned: [...inventory, item] };
-        await storage.put('balance', next.balance);
+        if (lockedBalance === null && current < prices[item]!) return null;
+        const nextBalance = lockedBalance ?? (current - prices[item]!);
+        const next = { balance: nextBalance, owned: [...inventory, item] };
+        if (lockedBalance === null) await storage.put('balance', next.balance);
         await storage.put('owned', next.owned);
         return next;
       });

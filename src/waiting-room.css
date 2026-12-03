@@ -26,6 +26,8 @@
 .waiting-player-column { position: relative; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .waiting-crew { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 16px 18px 8px; border-radius: 20px; border: 1px solid #ffffff28; background: #183d5359; }
 .waiting-crew-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; margin-bottom: 12px; }
+.waiting-crew-heading .waiting-icon-button[aria-pressed="true"] { background: #e05a54; border: 1px solid #c7433d; color: #fff9ef; }
+.waiting-crew-heading .waiting-icon-button[aria-pressed="true"]:hover { background: #ec6d67; }
 .waiting-crew-heading h2 { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 700; }
 .waiting-crew-heading h2 small { font-size: 12px; font-weight: 400; color: #c6dadd; }
 .waiting-crew-heading > div { display: flex; align-items: center; gap: 6px; }
@@ -42,6 +44,8 @@
 .waiting-player > span:not(.waiting-player-emote) { display: block; flex-shrink: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(10px, .95vw, 13px); line-height: 16px; font-weight: 700; }
 .waiting-player small { font-size: 10px; font-weight: 400; }
 .waiting-crown { position: absolute; top: 5px; left: 6px; color: #8d662b; }
+.waiting-presence-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e6a23c; border: 1.5px solid #fff; }
+.waiting-presence-dot.is-online { background: #36c98e; }
 .waiting-crew-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 36px; flex-shrink: 0; font-size: 10px; color: #bfd6d8; }
 .waiting-crew-footer > span:first-child { display: flex; align-items: center; gap: 5px; color: #ffdf98; }
 .waiting-reaction-dock { display: flex; align-items: center; justify-content: center; flex-shrink: 0; align-self: center; margin-top: 12px; padding: 6px 10px; border: 1px solid #ffffff30; border-radius: 20px; background: #183d5380; }
