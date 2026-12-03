@@ -59,6 +59,21 @@ async function currentProfile(uid: string, transaction: RoomTransaction): Promis
   return profile;
 }
 
+/** Return the 6-digit code of an active started match if the player is still a member. */
+export async function getActiveMatchRoom(uid: string): Promise<string | null> {
+  try {
+    const membership = await getDoc(membershipRef(uid));
+    if (!membership.exists()) return null;
+    const code: unknown = membership.data().code;
+    if (typeof code !== 'string' || !validCode(code)) return null;
+    const snapshot = await getDoc(roomRef(code));
+    const room = snapshot.exists() ? parseRoom(snapshot.data()) : null;
+    return room && room.status === 'started' && room.players[uid] ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 async function leaveCurrentRoomIfNeeded(uid: string, targetCode?: string): Promise<void> {
   const membership = await getDoc(membershipRef(uid));
   if (!membership.exists()) return;
