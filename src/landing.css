@@ -151,31 +151,47 @@ button:disabled { cursor: wait; opacity: .65; transform: none; }
   .orbit-doodle { right: 12%; bottom: 12%; width: 135px; }
 }
 @media (max-width: 600px) {
-  .header { height: 62px; min-height: 62px; padding: 0 14px; flex-wrap: nowrap; justify-content: space-between; gap: 8px; }
+  .header { height: 62px; min-height: 62px; padding: 0 12px; flex-wrap: nowrap; justify-content: space-between; gap: 6px; }
   .brand { width: auto; justify-content: flex-start; font-size: 16px; gap: 6px; white-space: nowrap; flex-shrink: 0; }
   .brand-icon { width: 28px; height: 29px; border-radius: 9px; }
   .brand-icon svg { width: 16px; height: 16px; }
-  .header-actions { width: auto; justify-content: flex-end; gap: 6px; flex-shrink: 1; min-width: 0; }
-  .shop-link { padding: 0; width: 38px; min-height: 38px; justify-content: center; }
+  .header-actions { width: auto; justify-content: flex-end; gap: 6px; flex-shrink: 1; min-width: 0; flex-wrap: nowrap; }
+  .shop-link { padding: 0; width: 44px; min-height: 44px; justify-content: center; }
   .shop-link > span { display: none; }
-  .coin-balance { padding: 6px 4px; font-size: 12px; gap: 5px; min-height: 38px; }
+  .coin-balance { padding: 6px 4px; font-size: 12px; gap: 5px; min-height: 44px; }
   .gold-coin { width: 18px; height: 18px; font-size: 10px; }
-  .account-button { max-width: 120px; min-height: 38px; padding: 4px 8px 4px 5px; gap: 5px; }
+  .account-button { max-width: 120px; min-height: 44px; padding: 4px 8px 4px 5px; gap: 5px; }
   .account-name { max-width: 64px; font-size: 12px; }
-  .login-link { padding: 8px 11px; font-size: 12px; gap: 6px; min-height: 38px; white-space: nowrap; }
+  .login-link { padding: 8px 12px; font-size: 12px; gap: 6px; min-height: 44px; white-space: nowrap; }
   .nav-divider { display: none; }
-  .rocket-card { top: auto; bottom: 105px; left: -23px; width: 111px; height: 124px; transform: rotate(-15deg); }
-  .rocket-card svg { width: 92px; height: 85px; }
-  .doodle-card > span:last-child { font-size: 9px; }
-  .brush-card { top: auto; bottom: 125px; right: -22px; width: 100px; height: 112px; gap: 10px; }
-  .brush-card > svg { width: 42px; height: 42px; }
+  .rocket-card { top: auto; bottom: 76px; left: 16px; width: 104px; height: 114px; transform: rotate(-10deg); }
+  .rocket-card svg { width: 82px; height: 74px; }
+  .doodle-card > span:last-child { font-size: 9.5px; }
+  .brush-card { top: auto; bottom: 84px; right: 16px; width: 98px; height: 108px; transform: rotate(9deg); gap: 8px; }
+  .brush-card > svg { width: 38px; height: 38px; }
   .orbit-doodle { display: none; }
-  .spark-pink { left: 27%; bottom: 120px; font-size: 25px; }
-  .spark-gold { right: 20%; top: 23%; font-size: 21px; }
-  .join-main { padding-top: 52px; padding-bottom: 190px; }
+  .spark-pink { left: 32%; bottom: 118px; font-size: 24px; }
+  .spark-gold { right: 16%; top: 22%; font-size: 21px; }
+  .join-main { padding-top: clamp(36px, 8svh, 64px); padding-bottom: 180px; }
   .join-content { max-width: 320px; margin-inline: auto; }
+  .game-world > footer { padding: 10px 16px; font-size: 11px; }
+  .game-world > footer a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; }
 }
-.how-to-play-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 8px 14px; border-radius: 999px; background: #ffffff12; border: 1px solid #ffffff26; color: #e2ecef; font-size: 12px; font-weight: 600; }
+@media (max-width: 600px) and (max-height: 680px) {
+  .rocket-card, .brush-card, .spark-pink { display: none; }
+  .join-main { padding-bottom: 64px; }
+}
+@media (max-width: 600px) and (max-height: 760px) {
+  .game-world:has(.signed-in-lobby) :is(.rocket-card, .brush-card, .spark-pink) { display: none; }
+  .signed-in-lobby { padding-bottom: 64px; }
+}
+@media (max-width: 380px) {
+  .brand { font-size: 15px; gap: 5px; }
+  .brand-icon { width: 26px; height: 27px; }
+  .header-actions { gap: 4px; }
+  .account-name { max-width: 52px; }
+}
+.how-to-play-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 8px; padding: 10px 16px; border-radius: 999px; background: #ffffff12; border: 1px solid #ffffff26; color: #e2ecef; font-size: 12px; font-weight: 600; }
 .how-to-play-link:hover { background: #ffffff22; }
 .howto-steps { margin: 18px 0 22px; padding: 0; list-style: none; counter-reset: step; text-align: left; display: grid; gap: 10px; font-size: 13px; color: #315b66; }
 .howto-steps li { counter-increment: step; position: relative; padding: 12px 14px 12px 46px; border-radius: 14px; background: #f3f8f5; border: 1px solid #dceae2; }

@@ -6,14 +6,16 @@ type Stroke = { points: Point[]; color: string; size: number; line: boolean; siz
 
 const wobbleSize = () => 2 + Math.round((0.5 + 0.5 * Math.sin(performance.now() * 0.009)) * 22);
 
-export type DrawingCanvasHandle = { snapshot: (format?: 'png' | 'jpeg') => string; hasDrawing: () => boolean };
+export type DrawingCanvasHandle = { snapshot: (format?: 'png' | 'jpeg') => string; hasDrawing: () => boolean; version: () => number };
 
 export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrush = false, invisibleInk = false, lineOnly = false, oneLine = false, canvasClassName, flipped = false, shaking = false, mirrored = false, ghost = false }: { locked: boolean; ref?: Ref<DrawingCanvasHandle>; onEmpty?: () => void; noUndo?: boolean; wobbleBrush?: boolean; invisibleInk?: boolean; lineOnly?: boolean; oneLine?: boolean; canvasClassName?: string; flipped?: boolean; shaking?: boolean; mirrored?: boolean; ghost?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const exportCanvas = useRef<HTMLCanvasElement | null>(null);
   const strokes = useRef<Stroke[]>([]);
   const undone = useRef<Stroke[]>([]);
   const current = useRef<Stroke | null>(null);
   const pointer = useRef<number | null>(null);
+  const strokeVersion = useRef(0);
   const [size, setSize] = useState(8);
   const [tool, setTool] = useState<'brush' | 'line' | 'eraser'>('brush');
   const eraser = !noUndo && !lineOnly && !oneLine && tool === 'eraser';
@@ -30,11 +32,31 @@ export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrus
   useImperativeHandle(ref, () => ({
     snapshot: (format = 'png') => {
       paint(true);
-      const url = canvas.current?.toDataURL(format === 'jpeg' ? 'image/jpeg' : 'image/png', .72) ?? '';
+      const source = canvas.current;
+      let url = '';
+      if (source && format === 'jpeg') {
+        const scaled = exportCanvas.current ?? (exportCanvas.current = document.createElement('canvas'));
+        scaled.width = 400;
+        scaled.height = 250;
+        const ctx = scaled.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, 400, 250);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(source, 0, 0, 400, 250);
+          url = scaled.toDataURL('image/jpeg', 0.68);
+        }
+        // Keep payload above the backend's 2500-char minimum for sparse drawings.
+        if (url.length < 2500) url = source.toDataURL('image/jpeg', 0.72);
+      } else {
+        url = source?.toDataURL(format === 'jpeg' ? 'image/jpeg' : 'image/png', 0.72) ?? '';
+      }
       if (invisibleInk && !locked) paint();
       return url;
     },
     hasDrawing: () => strokes.current.length > 0 || current.current !== null,
+    version: () => strokeVersion.current,
   }));
 
   function paint(reveal = false) {
@@ -72,7 +94,10 @@ export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrus
       }
     }
   }
-  function syncHistory() { setHistory({ undo: strokes.current.length, redo: undone.current.length }); }
+  function syncHistory() {
+    strokeVersion.current += 1;
+    setHistory({ undo: strokes.current.length, redo: undone.current.length });
+  }
   function finish() {
     if (current.current) { strokes.current.push(current.current); current.current = null; syncHistory(); }
     pointer.current = null;
@@ -125,6 +150,7 @@ export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrus
       pointer.current = null;
       clearDialog.current?.close();
     }
+    strokeVersion.current += 1;
     paint();
   }, [locked, invisibleInk]);
   useEffect(() => {
@@ -175,6 +201,7 @@ export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrus
       current.current.points.push(point(event));
       if (current.current.sizes) current.current.sizes.push(wobbleSize());
     }
+    strokeVersion.current += 1;
     paint();
   }
   function changeHistory(redo: boolean) {
