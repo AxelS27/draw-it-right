@@ -1,5 +1,5 @@
 import { FirebaseError } from 'firebase/app';
-import { addDoc, collection, doc, getFirestore, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, type Unsubscribe } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getFirestore, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, type Unsubscribe } from 'firebase/firestore';
 import { auth } from './firebase';
 import { syncPublicRoom } from './match-api';
 import { parseProfile, profileRef, type Profile } from './profile';
@@ -59,7 +59,21 @@ async function currentProfile(uid: string, transaction: RoomTransaction): Promis
   return profile;
 }
 
+async function leaveCurrentRoomIfNeeded(uid: string, targetCode?: string): Promise<void> {
+  const membership = await getDoc(membershipRef(uid));
+  if (!membership.exists()) return;
+  const oldCode: unknown = membership.data().code;
+  if (typeof oldCode !== 'string' || !validCode(oldCode) || oldCode === targetCode) return;
+  try {
+    await changeRoom(oldCode, uid, 'leave');
+  } catch (error) {
+    if (error instanceof Error && (error.message === 'This room is no longer available.' || error.message === 'You’re no longer in this room.')) return;
+    throw error;
+  }
+}
+
 export async function createRoom(uid: string, options: RoomOptions): Promise<string> {
+  await leaveCurrentRoomIfNeeded(uid);
   for (let attempt = 0; attempt < 8; attempt++) {
     const code = codeCandidate();
     const created = await runTransaction(getFirestore(auth.app), async transaction => {
@@ -82,6 +96,7 @@ export async function createRoom(uid: string, options: RoomOptions): Promise<str
 
 export async function joinRoom(code: string, uid: string): Promise<void> {
   if (!validCode(code)) throw new Error('Enter a 6-digit room code.');
+  await leaveCurrentRoomIfNeeded(uid, code);
   await runTransaction(getFirestore(auth.app), async transaction => {
     const ref = roomRef(code);
     const snapshot = await transaction.get(ref);
