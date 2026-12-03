@@ -152,9 +152,6 @@ export default function App() {
           <h2 id="servers-title">Available servers</h2>
           <p>Pick an open room or enter a code.</p>
         </div>
-        <button type="button" className="servers-refresh" aria-label="Refresh servers" disabled={serversBusy} onClick={() => void loadServers()}>
-          <RefreshCw size={17} className={serversBusy ? 'is-spinning' : undefined}/>
-        </button>
       </div>
       <form className="servers-code-form" onSubmit={event => {
         event.preventDefault();
@@ -170,6 +167,12 @@ export default function App() {
         <button type="submit">Join <ArrowRight size={15}/></button>
       </form>
       {serversError && <p className="servers-error" role="alert">{serversError}</p>}
+      <div className="servers-list-bar">
+        <span>Open rooms ({publicRooms.length})</span>
+        <button type="button" className="servers-refresh" disabled={serversBusy} onClick={() => void loadServers()}>
+          <RefreshCw size={13} className={serversBusy ? 'is-spinning' : undefined}/>Refresh
+        </button>
+      </div>
       <div className="servers-body">
         {serversBusy && publicRooms.length === 0 ? (
           <div className="servers-empty"><p>Looking for open rooms…</p></div>

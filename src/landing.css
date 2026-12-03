@@ -136,6 +136,8 @@ button:disabled { cursor: wait; opacity: .65; transform: none; }
 }
 .login-dialog { position: fixed; inset: 0; margin: auto; max-height: calc(100svh - 32px); overflow-y: auto; }
 .auth-dialog { max-width: 420px; padding: 40px 32px 28px; text-align: center; border: 1px solid #ffffff; border-radius: 24px; box-shadow: 0 24px 90px #0c243d55; }
+.dialog-close, .login-dialog .dialog-close { background: #e05a54; color: #fff9ef; border: 1px solid #c7433d; }
+.dialog-close:hover, .login-dialog .dialog-close:hover { background: #ec6d67; }
 .auth-dialog .dialog-close { width: 40px; height: 40px; top: 12px; right: 12px; }
 .auth-dialog .dialog-icon { width: 64px; height: 64px; margin: 4px auto 25px; background: #ffe5a6; color: #70532e; border: 1px solid #f2cf7f; box-shadow: 0 4px 0 #e8c579; }
 .auth-dialog h2 { font-size: clamp(25px, 6vw, 30px); line-height: 1.2; }
@@ -211,11 +213,12 @@ button:disabled { cursor: wait; opacity: .65; transform: none; }
 .browse-servers-button:focus-visible { outline: 3px solid #ffe1a0; outline-offset: 4px; }
 .servers-dialog { max-width: 500px; padding: 28px 24px 24px; text-align: left; }
 .servers-dialog .dialog-close { width: 38px; height: 38px; top: 12px; right: 12px; }
-.servers-header { display: flex; align-items: center; gap: 14px; padding-right: 36px; margin-bottom: 18px; }
+.servers-header { display: flex; align-items: center; gap: 14px; padding-right: 42px; margin-bottom: 16px; }
 .servers-header .dialog-icon { margin-bottom: 0; flex-shrink: 0; width: 48px; height: 48px; background: #d6eee7; color: #348a8e; }
 .servers-header h2 { font-size: 24px; line-height: 1.15; }
 .servers-header p { margin-top: 3px; font-size: 12px; color: #5d7a7f; }
-.servers-refresh { margin-left: auto; flex-shrink: 0; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: #e6f1ed; color: #356970; }
+.servers-list-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: #5d7a7f; }
+.servers-refresh { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; background: #e6f1ed; color: #2f5e63; font-size: 12px; font-weight: 700; }
 .servers-refresh:hover:not(:disabled) { background: #d3e7df; }
 .servers-refresh .is-spinning { animation: servers-spin 0.9s linear infinite; }
 @keyframes servers-spin { to { transform: rotate(360deg); } }
