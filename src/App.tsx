@@ -71,6 +71,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [pendingCode, setPendingCode] = useState<string | null>(() => readRoomIntent() || null);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [serversOpen, setServersOpen] = useState(false);
   const [serversBusy, setServersBusy] = useState(false);
   const [serversError, setServersError] = useState('');
   const [serverFilter, setServerFilter] = useState<'all' | 'open' | 'locked'>('all');
@@ -84,22 +85,29 @@ export default function App() {
     })
     .sort((a, b) => (serverSort === 'most' ? b.playerCount - a.playerCount : a.playerCount - b.playerCount) || b.updatedAt - a.updatedAt);
 
-  async function loadServers() {
-    setServersBusy(true);
+  async function loadServers(silent = false) {
+    if (!silent) setServersBusy(true);
     setServersError('');
     try {
       setPublicRooms(await fetchPublicRooms());
     } catch (failure) {
-      setServersError(failure instanceof Error ? failure.message : 'Couldn’t load available servers.');
+      if (!silent) setServersError(failure instanceof Error ? failure.message : 'Couldn’t load available servers.');
     } finally {
-      setServersBusy(false);
+      if (!silent) setServersBusy(false);
     }
   }
 
   function openServers() {
+    setServersOpen(true);
     serversDialog.current?.showModal();
     void loadServers();
   }
+
+  useEffect(() => {
+    if (!serversOpen) return;
+    const timer = window.setInterval(() => void loadServers(true), 5000);
+    return () => window.clearInterval(timer);
+  }, [serversOpen]);
 
   useEffect(() => {
     if (!account.user || !profile || !pendingCode) return;
@@ -154,7 +162,7 @@ export default function App() {
     {account.user && <ProfileSetup key={account.user.uid} uid={account.user.uid} onProfile={data => setSavedProfile({ uid: account.user!.uid, data })} onLogout={logout} loggingOut={account.busy}/>}
     {settingsOpen && account.user && profile && <AccountSettings key={`settings-${account.user.uid}`} uid={account.user.uid} profile={profile} owned={wallet?.owned} onSave={data => setSavedProfile({ uid: account.user!.uid, data })} onClose={() => setSettingsOpen(false)} onLogout={logout} loggingOut={account.busy} logoutError={account.error}/>}
     <footer><span>© {new Date().getFullYear()} Draw It Right!</span><a href="/audio/credits.html" target="_blank" rel="noopener noreferrer">Music credits</a></footer>
-    <dialog ref={serversDialog} className="login-dialog servers-dialog" aria-labelledby="servers-title" onClick={event => { if (event.target === event.currentTarget) serversDialog.current?.close(); }}>
+    <dialog ref={serversDialog} className="login-dialog servers-dialog" aria-labelledby="servers-title" onClose={() => setServersOpen(false)} onClick={event => { if (event.target === event.currentTarget) serversDialog.current?.close(); }}>
       <button className="dialog-close" data-sound="close" aria-label="Close available servers" onClick={() => serversDialog.current?.close()}><X size={21}/></button>
       <div className="servers-header">
         <span className="dialog-icon"><Globe size={26}/></span>
