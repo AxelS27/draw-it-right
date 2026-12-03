@@ -355,10 +355,12 @@ export class MatchRoom extends DurableObject<Env> {
       const next = await this.ctx.storage.transaction(async storage => {
         const latest = await storage.get<Match>('state');
         if (!latest || (latest.phase !== 'results' && latest.phase !== 'leaderboard')) return null;
-        return advance(latest, Date.now());
+        const now = Date.now();
+        return advance({ ...latest, deadline: now }, now);
       });
       if (!next) return error('Cannot advance right now', 409);
       await this.save(next);
+      if (next.phase === 'final') await this.award(next);
       return Response.json({ ok: true });
     }
     if (url.pathname.endsWith('/rematch') && request.method === 'POST') {
