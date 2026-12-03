@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, ChevronDown, HelpCircle, LogOut, Settings, Paintbrush, Pencil, Plus, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Globe, HelpCircle, LogOut, Settings, Paintbrush, Pencil, Plus, RefreshCw, ShoppingBag, Sparkles, Users, X } from 'lucide-react';
 
 import { useAuth } from './useAuth';
 import { ProfileSetup } from './ProfileSetup';
@@ -12,6 +12,7 @@ import { useWebsiteAudio } from './useAudio';
 import { SoundControl } from './SoundControl';
 import { useWallet } from './useWallet';
 import { Shop } from './Shop';
+import { fetchPublicRooms, type PublicRoomSummary } from './match-api';
 
 const roomIntentKey = 'draw-it-right:room-intent';
 function readRoomIntent(): string {
@@ -37,6 +38,7 @@ export default function App() {
   const isRoomPage = path !== '/';
   const dialog = useRef<HTMLDialogElement>(null);
   const howToDialog = useRef<HTMLDialogElement>(null);
+  const serversDialog = useRef<HTMLDialogElement>(null);
   const accountMenu = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -68,6 +70,26 @@ export default function App() {
   const [code, setCode] = useState(readRoomIntent);
   const [error, setError] = useState('');
   const [pendingCode, setPendingCode] = useState<string | null>(() => readRoomIntent() || null);
+  const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [serversBusy, setServersBusy] = useState(false);
+  const [serversError, setServersError] = useState('');
+
+  async function loadServers() {
+    setServersBusy(true);
+    setServersError('');
+    try {
+      setPublicRooms(await fetchPublicRooms());
+    } catch (failure) {
+      setServersError(failure instanceof Error ? failure.message : 'Couldn’t load available servers.');
+    } finally {
+      setServersBusy(false);
+    }
+  }
+
+  function openServers() {
+    serversDialog.current?.showModal();
+    void loadServers();
+  }
 
   useEffect(() => {
     if (!account.user || !profile || !pendingCode) return;
@@ -118,10 +140,49 @@ export default function App() {
       <span className="little-spark spark-pink">✳</span><span className="little-spark spark-gold">✦</span>
     </div>
     <header className="header"><a className="brand" href="/" onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigate('/'); } }} aria-label="Draw It Right! home"><span className="brand-icon"><Pencil size={21}/></span><span>draw it right!</span></a><nav className="header-actions" aria-label="Main navigation">{account.user && <div className="coin-balance" aria-label={`Coin balance: ${wallet?.balance ?? 0}`}><span className="gold-coin" aria-hidden="true"><span>★</span></span><span>{wallet ? wallet.balance : '…'}</span></div>}<button className="shop-link" data-sound="open" disabled={inLiveMatch} aria-label="Shop" title={inLiveMatch ? 'Finish your match before opening Shop' : 'Shop'} aria-current={path === '/shop' ? 'page' : undefined} onClick={() => navigate('/shop')}><ShoppingBag size={18}/><span>Shop</span></button><span className="nav-divider" aria-hidden="true"/>{!account.ready ? <span className="account-skeleton" aria-hidden="true"/> : account.user ? <div className="account-menu" ref={accountMenu} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={accountButton} className="account-button" aria-expanded={menuOpen} aria-controls="account-dropdown" onClick={() => setMenuOpen(value => !value)}>{profile && <span className="account-avatar"><AvatarPreview avatar={profile.avatar}/></span>}<span className="account-name" title={profile?.username ?? 'Player'}>{profile?.username ?? 'Player'}</span><ChevronDown size={15} aria-hidden="true"/></button>{menuOpen && <div id="account-dropdown" className="account-dropdown"><button data-sound="open" disabled={!profile} onClick={() => { setMenuOpen(false); accountButton.current?.focus(); setSettingsOpen(true); }}><Settings size={17} aria-hidden="true"/>Settings</button><button disabled={account.busy} onClick={() => { setMenuOpen(false); void logout(); }}><LogOut size={17} aria-hidden="true"/>{account.busy ? 'Logging out…' : 'Log out'}</button></div>}</div> : <button className="login-link" data-sound="open" disabled={account.busy} onClick={() => openLogin(null)}>Log in<ArrowRight size={15}/></button>}<span className="nav-divider nav-sound-divider" aria-hidden="true"/><SoundControl/></nav></header>
-    {path === '/shop' ? <Shop uid={account.user?.uid} profile={profile} wallet={wallet} onLogin={() => openLogin(null)} onEquip={avatar => setSavedProfile(current => current ? { ...current, data: { ...current.data, avatar } } : current)}/> : isRoomPage ? <RoomPages key={path} path={path} profile={profile} signedIn={Boolean(account.user)} ready={account.ready} onLogin={() => openLogin(null)} onMatchActive={setInLiveMatch}/> : !account.ready ? <main className="join-main is-hydrating" aria-busy="true"/> : <main className={`join-main${account.user ? ' signed-in-lobby' : ''}`}><section className="join-content" aria-labelledby="game-title"><div className="game-logo"><span className="logo-pencil" aria-hidden="true"><Pencil/></span><h1 id="game-title">draw it<span>right!</span></h1><Sparkles className="logo-spark" aria-hidden="true"/></div>{account.user && <div className="create-room-action"><button className="create-room-button" type="button" disabled={!profile || account.busy} onClick={() => navigate('/room/new')}><Plus size={20} aria-hidden="true"/>Create Room</button><div className="room-action-divider" aria-hidden="true"><span/>or join a room<span/></div></div>}<form className="join-form" onSubmit={joinRoom} noValidate><label className="sr-only" htmlFor="room-code">Room code</label><div className={`code-field${error ? ' has-error' : ''}`}><input id="room-code" name="room-code" placeholder="Enter a room code" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={6} value={code} aria-invalid={Boolean(error)} aria-describedby={error ? 'code-error' : undefined} onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}/><button type="submit" disabled={account.busy}>Join <ArrowRight size={19}/></button></div><p className="code-error" id="code-error" role="alert">{error}</p></form><button type="button" className="how-to-play-link" data-sound="open" onClick={() => howToDialog.current?.showModal()}><HelpCircle size={15} aria-hidden="true"/>How to play</button>{account.error && <p className="session-notice" role="alert">{account.error}</p>}</section></main>}
+    {path === '/shop' ? <Shop uid={account.user?.uid} profile={profile} wallet={wallet} onLogin={() => openLogin(null)} onEquip={avatar => setSavedProfile(current => current ? { ...current, data: { ...current.data, avatar } } : current)}/> : isRoomPage ? <RoomPages key={path} path={path} profile={profile} signedIn={Boolean(account.user)} ready={account.ready} onLogin={() => openLogin(null)} onMatchActive={setInLiveMatch}/> : !account.ready ? <main className="join-main is-hydrating" aria-busy="true"/> : <main className={`join-main${account.user ? ' signed-in-lobby' : ''}`}><section className="join-content" aria-labelledby="game-title"><div className="game-logo"><span className="logo-pencil" aria-hidden="true"><Pencil/></span><h1 id="game-title">draw it<span>right!</span></h1><Sparkles className="logo-spark" aria-hidden="true"/></div>{account.user && <div className="create-room-action"><button className="create-room-button" type="button" disabled={!profile || account.busy} onClick={() => navigate('/room/new')}><Plus size={20} aria-hidden="true"/>Create Room</button><div className="room-action-divider" aria-hidden="true"><span/>or join a room<span/></div></div>}<form className="join-form" onSubmit={joinRoom} noValidate><label className="sr-only" htmlFor="room-code">Room code</label><div className={`code-field${error ? ' has-error' : ''}`}><input id="room-code" name="room-code" placeholder="Enter a room code" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={6} value={code} aria-invalid={Boolean(error)} aria-describedby={error ? 'code-error' : undefined} onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}/><button type="submit" disabled={account.busy}>Join <ArrowRight size={19}/></button></div><p className="code-error" id="code-error" role="alert">{error}</p></form>{account.user && <button type="button" className="browse-servers-button" data-sound="open" disabled={!profile || account.busy} onClick={openServers}><Globe size={18} aria-hidden="true"/>Join available server</button>}<button type="button" className="how-to-play-link" data-sound="open" onClick={() => howToDialog.current?.showModal()}><HelpCircle size={15} aria-hidden="true"/>How to play</button>{account.error && <p className="session-notice" role="alert">{account.error}</p>}</section></main>}
     {account.user && <ProfileSetup key={account.user.uid} uid={account.user.uid} onProfile={data => setSavedProfile({ uid: account.user!.uid, data })} onLogout={logout} loggingOut={account.busy}/>}
     {settingsOpen && account.user && profile && <AccountSettings key={`settings-${account.user.uid}`} uid={account.user.uid} profile={profile} owned={wallet?.owned} onSave={data => setSavedProfile({ uid: account.user!.uid, data })} onClose={() => setSettingsOpen(false)} onLogout={logout} loggingOut={account.busy} logoutError={account.error}/>}
     <footer><span>© {new Date().getFullYear()} Draw It Right!</span><a href="/audio/credits.html" target="_blank" rel="noopener noreferrer">Music credits</a></footer>
+    <dialog ref={serversDialog} className="login-dialog servers-dialog" aria-labelledby="servers-title" onClick={event => { if (event.target === event.currentTarget) serversDialog.current?.close(); }}>
+      <button className="dialog-close" data-sound="close" aria-label="Close available servers" onClick={() => serversDialog.current?.close()}><X size={21}/></button>
+      <div className="servers-header">
+        <span className="dialog-icon"><Globe size={26}/></span>
+        <div>
+          <h2 id="servers-title">Available servers</h2>
+          <p>Pick an open room to join without a code.</p>
+        </div>
+        <button type="button" className="servers-refresh" aria-label="Refresh servers" disabled={serversBusy} onClick={() => void loadServers()}>
+          <RefreshCw size={17} className={serversBusy ? 'is-spinning' : undefined}/>
+        </button>
+      </div>
+      {serversError && <p className="servers-error" role="alert">{serversError}</p>}
+      {serversBusy && publicRooms.length === 0 ? (
+        <div className="servers-empty">Looking for open rooms…</div>
+      ) : publicRooms.length === 0 ? (
+        <div className="servers-empty">
+          <p>No open servers right now.</p>
+          <button type="button" className="room-primary" onClick={() => { serversDialog.current?.close(); navigate('/room/new'); }}><Plus size={18}/>Create Room</button>
+        </div>
+      ) : (
+        <ul className="servers-list">
+          {publicRooms.map(room => (
+            <li key={room.code} className="server-card">
+              <div className="server-card-info">
+                <strong>{room.name || `Room ${room.code}`}</strong>
+                <span>by {room.hostName} · {room.rounds} rounds · {room.timer}s{room.status === 'started' ? ' · In progress' : ''}</span>
+              </div>
+              <div className="server-card-actions">
+                <span className="server-card-players"><Users size={14} aria-hidden="true"/>{room.playerCount}/{room.capacity}</span>
+                <button type="button" className="server-join-button" onClick={() => { serversDialog.current?.close(); navigate(`/room/${room.code}`); }}>
+                  Join <ArrowRight size={15}/>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </dialog>
     <dialog ref={howToDialog} className="login-dialog how-to-dialog" aria-labelledby="howto-title" onClick={event => { if (event.target === event.currentTarget) howToDialog.current?.close(); }}><button className="dialog-close" data-sound="close" aria-label="Close how to play" onClick={() => howToDialog.current?.close()}><X size={21}/></button><span className="dialog-icon"><HelpCircle size={27}/></span><h2 id="howto-title">How to play</h2><ol className="howto-steps"><li><strong>Join or create a room</strong><span>Invite 2 to 40 friends with a 6-digit code or QR.</span></li><li><strong>Draw fast &amp; clear</strong><span>Everyone gets the same prompt. Draw it before time runs out!</span></li><li><strong>Beat the AI &amp; dodge twists</strong><span>Faster, clearer drawings earn higher scores and coins for the Shop.</span></li></ol><button type="button" className="room-primary howto-done" data-sound="close" onClick={() => howToDialog.current?.close()}>Got it</button></dialog>
     <dialog ref={dialog} className="login-dialog auth-dialog" aria-labelledby="login-title" aria-describedby="login-description" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}><button className="dialog-close" data-sound="close" aria-label="Close login" onClick={() => dialog.current?.close()}><X size={21}/></button><span className="dialog-icon"><Pencil size={27}/></span><h2 id="login-title">{pendingCode ? 'Log in to join' : 'Welcome to the party'}</h2><p id="login-description">{pendingCode ? <>Room <strong>{pendingCode}</strong></> : 'Continue with your Google account.'}</p><button className="google-button" disabled={!account.ready || account.busy} aria-busy={account.busy} onClick={() => void login()}><GoogleIcon/>{account.busy ? 'Signing in…' : 'Continue with Google'}<ArrowRight size={17}/></button><p className="auth-notice" role="status">{account.error || (account.busy ? 'Finish signing in in the Google popup.' : 'Sign in securely with your Google account.')}</p></dialog>
   </div>;

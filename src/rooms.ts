@@ -1,6 +1,7 @@
 import { FirebaseError } from 'firebase/app';
 import { addDoc, collection, doc, getFirestore, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, type Unsubscribe } from 'firebase/firestore';
 import { auth } from './firebase';
+import { syncPublicRoom } from './match-api';
 import { parseProfile, profileRef, type Profile } from './profile';
 import { nextHost, remainingJoinOrder } from './room-order';
 
@@ -71,7 +72,10 @@ export async function createRoom(uid: string, options: RoomOptions): Promise<str
       transaction.set(membershipRef(uid), { code });
       return true;
     });
-    if (created) return code;
+    if (created) {
+      syncPublicRoom(code);
+      return code;
+    }
   }
   throw new Error('Couldn’t find an available room code. Please retry.');
 }
@@ -93,6 +97,7 @@ export async function joinRoom(code: string, uid: string): Promise<void> {
     transaction.update(ref, { players: { ...room.players, [uid]: profile }, joinOrder: [...room.joinOrder, uid] });
     transaction.set(membershipRef(uid), { code });
   });
+  syncPublicRoom(code);
 }
 
 export async function syncMemberProfile(code: string, uid: string, profile: Profile): Promise<void> {
@@ -155,6 +160,7 @@ export async function changeRoom(code: string, uid: string, action: 'settings' |
       transaction.update(ref, { players, joinOrder: remainingJoinOrder(room.joinOrder, target), banned });
     }
   });
+  syncPublicRoom(code);
 }
 
 export function watchReactions(code: string, onReaction: (sender: string, symbol: ReactionSymbol) => void, onError: (message: string) => void): Unsubscribe {
