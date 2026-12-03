@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Clock3, LoaderCircle, MessageCircle, Sparkles, WifiOff } from 'lucide-react';
+import { ArrowLeft, Clock3, LoaderCircle, MessageCircle, Sparkles, WifiOff } from 'lucide-react';
 import { DrawingCanvas, type DrawingCanvasHandle } from './DrawingCanvas';
 import type { AttackType, EventOfferKind, RoundEvent } from './match-api';
 import { RoomChat, useUnreadChat, type ChatMessage } from './RoomChat';
@@ -77,7 +77,7 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
   const draftController = useRef<AbortController | null>(null);
   const strokeDebounce = useRef<number | undefined>(undefined);
   const [livePrediction, setLivePrediction] = useState<LivePrediction | null>(null);
-  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'saved' | 'retrying'>('idle');
+  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'retrying'>('idle');
   const [eventDismissed, setEventDismissed] = useState(false);
   const [eventBusy, setEventBusy] = useState(false);
   const [eventMode, setEventMode] = useState<'personal' | 'all' | null>(null);
@@ -131,18 +131,19 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
     const controller = new AbortController();
     draftController.current = controller;
     draftBusy.current = true;
-    setSyncState('syncing');
+    const slowTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) setSyncState('syncing');
+    }, 1200);
     try {
       const prediction = await current.onDraft(image, controller.signal);
       if (controller.signal.aborted) return;
+      setSyncState('idle');
       if (image) {
         savedDraft.current = true;
         lastSentVersion.current = version;
-        setSyncState('saved');
         if (prediction) setLivePrediction(prediction);
       } else {
         lastSentVersion.current = version;
-        setSyncState('idle');
         setLivePrediction(null);
       }
     }
@@ -150,6 +151,7 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
       if (!controller.signal.aborted) setSyncState('retrying');
     }
     finally {
+      window.clearTimeout(slowTimer);
       if (draftController.current === controller) {
         draftBusy.current = false;
         draftController.current = null;
@@ -238,7 +240,6 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
             {!revealing && syncState !== 'idle' && (
               <span className={`drawing-sync-pill is-${syncState}`}>
                 {syncState === 'syncing' ? <><LoaderCircle size={12} className="is-spinning"/> Syncing…</>
-                  : syncState === 'saved' ? <><Check size={12}/> Saved</>
                   : <><WifiOff size={12}/> Retrying…</>}
               </span>
             )}
