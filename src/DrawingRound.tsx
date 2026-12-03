@@ -55,7 +55,7 @@ type LiveRound = {
   eventOffer?: EventOfferKind | null; announcements?: EventAnnouncementBanner[];
   reactions?: { code: string; uid: string; players: Record<string, Profile> };
   onEventChoice?: (payload: EventChoicePayload) => Promise<void>;
-  onSubmit: (image: string) => Promise<void>; onDraft: (image: string | null) => Promise<LivePrediction | null | void>;
+  onSubmit: (image: string) => Promise<void>; onDraft: (image: string | null, signal?: AbortSignal) => Promise<LivePrediction | null | void>;
 };
 const pickThree = <T,>(items: readonly T[]): T[] => {
   const pool = [...items];
@@ -73,6 +73,8 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
   const sent = useRef(false);
   const savedDraft = useRef(false);
   const draftBusy = useRef(false);
+  const lastSentVersion = useRef(-1);
+  const draftController = useRef<AbortController | null>(null);
   const strokeDebounce = useRef<number | undefined>(undefined);
   const [livePrediction, setLivePrediction] = useState<LivePrediction | null>(null);
   const [eventDismissed, setEventDismissed] = useState(false);
@@ -114,23 +116,39 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
     onSubmit(canvas.current?.snapshot() ?? '', false);
   }, [expired, onSubmit]);
 
-  async function saveDraft() {
+  async function saveDraft(force = false) {
     const current = liveRef.current;
-    if (!current || current.revealing || current.submitted || current.remaining <= 0 || draftBusy.current || !canvas.current) return;
+    if (!current || current.revealing || current.submitted || current.remaining <= 0 || !canvas.current) return;
+    if (draftBusy.current) {
+      if (!force) return;
+      draftController.current?.abort();
+    }
+    const version = canvas.current.version();
+    if (!force && savedDraft.current && version === lastSentVersion.current) return;
     const image = canvas.current.hasDrawing() ? canvas.current.snapshot('jpeg') : null;
     if (!image && !savedDraft.current) return;
+    const controller = new AbortController();
+    draftController.current = controller;
     draftBusy.current = true;
     try {
-      const prediction = await current.onDraft(image);
+      const prediction = await current.onDraft(image, controller.signal);
+      if (controller.signal.aborted) return;
       if (image) {
         savedDraft.current = true;
+        lastSentVersion.current = version;
         if (prediction) setLivePrediction(prediction);
       } else {
+        lastSentVersion.current = version;
         setLivePrediction(null);
       }
     }
     catch { /* Retry on the next interval. */ }
-    finally { draftBusy.current = false; }
+    finally {
+      if (draftController.current === controller) {
+        draftBusy.current = false;
+        draftController.current = null;
+      }
+    }
   }
   useEffect(() => {
     if (!live || live.submitted) return;
@@ -138,13 +156,21 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
     return () => {
       window.clearInterval(timer);
       if (strokeDebounce.current) window.clearTimeout(strokeDebounce.current);
+      draftController.current?.abort();
     };
   }, [Boolean(live), live?.submitted]);
+
+  useEffect(() => {
+    if (!live || live.revealing || live.submitted || live.remaining <= 0 || live.remaining > 2) return;
+    if (canvas.current && canvas.current.hasDrawing() && canvas.current.version() !== lastSentVersion.current) {
+      void saveDraft(true);
+    }
+  }, [live?.remaining, live?.revealing, live?.submitted]);
 
   function scheduleStrokeCheck() {
     if (!liveRef.current || revealing || expired) return;
     if (strokeDebounce.current) window.clearTimeout(strokeDebounce.current);
-    strokeDebounce.current = window.setTimeout(() => void saveDraft(), 300);
+    strokeDebounce.current = window.setTimeout(() => void saveDraft(), 500);
   }
 
   const matched = Boolean(livePrediction && livePrediction.class.toLowerCase() === prompt.toLowerCase());

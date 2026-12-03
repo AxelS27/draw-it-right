@@ -24,12 +24,21 @@ async function token(): Promise<string> {
   if (!user) throw new Error('Log in to continue.');
   return user.getIdToken();
 }
-export async function matchRequest<T>(path: string, body?: object): Promise<T> {
+export async function matchRequest<T>(path: string, body?: object, options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<T> {
   if (!matchApi) throw new Error('Match server is not configured for this site.');
-  const response = await fetch(`${matchApi}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${await token()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  const result: unknown = await response.json();
-  if (!response.ok) throw new Error(result && typeof result === 'object' && 'error' in result ? String(result.error) : 'Match server unavailable.');
-  return result as T;
+  const controller = options?.timeoutMs || options?.signal ? new AbortController() : null;
+  const onAbort = () => controller?.abort();
+  options?.signal?.addEventListener('abort', onAbort, { once: true });
+  const timer = options?.timeoutMs ? setTimeout(() => controller?.abort(), options.timeoutMs) : null;
+  try {
+    const response = await fetch(`${matchApi}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${await token()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: controller?.signal });
+    const result: unknown = await response.json();
+    if (!response.ok) throw new Error(result && typeof result === 'object' && 'error' in result ? String(result.error) : 'Match server unavailable.');
+    return result as T;
+  } finally {
+    if (timer) clearTimeout(timer);
+    options?.signal?.removeEventListener('abort', onAbort);
+  }
 }
 async function openRoomSocket(code: string, endpoint: 'socket' | 'presence'): Promise<WebSocket> {
   if (!matchApi) throw new Error('Match server is not configured for this site.');
