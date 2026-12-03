@@ -13,7 +13,7 @@ interface Env {
 }
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 type RoomChatMessage = { id: string; sender: string; text: string; createdAt: number };
-type PublicRoomSummary = { code: string; name: string; hostName: string; playerCount: number; capacity: number; rounds: number; timer: number; status: 'waiting' | 'started'; lateJoin: boolean; updatedAt: number };
+type PublicRoomSummary = { code: string; name: string; hostName: string; playerCount: number; capacity: number; rounds: number; timer: number; status: 'waiting' | 'started'; locked: boolean; lateJoin: boolean; updatedAt: number };
 const REACTION_SYMBOLS = new Set(['👋', '😂', '🔥', '❤️', '🎉']);
 
 async function updateDirectory(env: Env, code: string, room: RoomInfo | null) {
@@ -205,7 +205,7 @@ export class MatchRoom extends DurableObject<Env> {
         }
         const capacity = room?.options.capacity ?? 20;
         const lateJoin = Boolean(room?.options.lateJoin);
-        if (!room || room.status === 'closed' || room.locked || (room.status === 'started' && !lateJoin) || Object.keys(room.players).length >= capacity) {
+        if (!room || room.status === 'closed') {
           delete directory[code];
         } else {
           directory[code] = {
@@ -217,6 +217,7 @@ export class MatchRoom extends DurableObject<Env> {
             rounds: room.options.rounds,
             timer: room.options.timer,
             status: room.status === 'started' ? 'started' : 'waiting',
+            locked: room.locked,
             lateJoin,
             updatedAt: now,
           };

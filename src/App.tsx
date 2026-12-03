@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, ChevronDown, Globe, HelpCircle, LogOut, Settings, Paintbrush, Pencil, Plus, RefreshCw, ShoppingBag, Sparkles, Users, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Globe, HelpCircle, Lock, LogOut, Settings, Paintbrush, Pencil, Plus, RefreshCw, ShoppingBag, Sparkles, Users, X } from 'lucide-react';
 
 import { useAuth } from './useAuth';
 import { ProfileSetup } from './ProfileSetup';
@@ -73,6 +73,16 @@ export default function App() {
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
   const [serversBusy, setServersBusy] = useState(false);
   const [serversError, setServersError] = useState('');
+  const [serverFilter, setServerFilter] = useState<'all' | 'open' | 'locked'>('all');
+  const [serverSort, setServerSort] = useState<'most' | 'fewest'>('most');
+
+  const filteredRooms = publicRooms
+    .filter(room => {
+      if (serverFilter === 'locked') return room.locked;
+      if (serverFilter === 'open') return !room.locked && room.playerCount < room.capacity && (room.status === 'waiting' || room.lateJoin);
+      return true;
+    })
+    .sort((a, b) => (serverSort === 'most' ? b.playerCount - a.playerCount : a.playerCount - b.playerCount) || b.updatedAt - a.updatedAt);
 
   async function loadServers() {
     setServersBusy(true);
@@ -166,9 +176,20 @@ export default function App() {
         <input placeholder="Enter a room code" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={6} value={code} onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setServersError(''); }}/>
         <button type="submit">Join <ArrowRight size={15}/></button>
       </form>
+      <div className="servers-filters">
+        <div className="servers-filter-chips" role="group" aria-label="Filter servers">
+          <button type="button" aria-pressed={serverFilter === 'all'} onClick={() => setServerFilter('all')}>All</button>
+          <button type="button" aria-pressed={serverFilter === 'open'} onClick={() => setServerFilter('open')}>Open slots</button>
+          <button type="button" aria-pressed={serverFilter === 'locked'} onClick={() => setServerFilter('locked')}>Locked</button>
+        </div>
+        <select className="servers-sort" aria-label="Sort servers" value={serverSort} onChange={e => setServerSort(e.target.value as 'most' | 'fewest')}>
+          <option value="most">Most players</option>
+          <option value="fewest">Fewest players</option>
+        </select>
+      </div>
       {serversError && <p className="servers-error" role="alert">{serversError}</p>}
       <div className="servers-list-bar">
-        <span>Open rooms ({publicRooms.length})</span>
+        <span>Servers ({filteredRooms.length})</span>
         <button type="button" className="servers-refresh" disabled={serversBusy} onClick={() => void loadServers()}>
           <RefreshCw size={13} className={serversBusy ? 'is-spinning' : undefined}/>Refresh
         </button>
@@ -176,24 +197,29 @@ export default function App() {
       <div className="servers-body">
         {serversBusy && publicRooms.length === 0 ? (
           <div className="servers-empty"><p>Looking for open rooms…</p></div>
-        ) : publicRooms.length === 0 ? (
-          <div className="servers-empty"><p>No open servers right now.</p></div>
+        ) : filteredRooms.length === 0 ? (
+          <div className="servers-empty"><p>{publicRooms.length === 0 ? 'No servers right now.' : 'No servers match this filter.'}</p></div>
         ) : (
           <ul className="servers-list">
-            {publicRooms.map(room => (
-              <li key={room.code} className="server-card">
-                <div className="server-card-info">
-                  <strong>{room.name || `Room ${room.code}`}</strong>
-                  <span>by {room.hostName} · {room.rounds} rounds · {room.timer}s{room.status === 'started' ? ' · In progress' : ''}</span>
-                </div>
-                <div className="server-card-actions">
-                  <span className="server-card-players"><Users size={14} aria-hidden="true"/>{room.playerCount}/{room.capacity}</span>
-                  <button type="button" className="server-join-button" onClick={() => { serversDialog.current?.close(); navigate(`/room/${room.code}`); }}>
-                    Join <ArrowRight size={15}/>
-                  </button>
-                </div>
-              </li>
-            ))}
+            {filteredRooms.map(room => {
+              const full = room.playerCount >= room.capacity;
+              const closedJoin = room.status === 'started' && !room.lateJoin;
+              const unavailable = room.locked || full || closedJoin;
+              return (
+                <li key={room.code} className={`server-card${room.locked ? ' is-locked' : ''}`}>
+                  <div className="server-card-info">
+                    <strong>{room.locked && <Lock size={13} aria-hidden="true"/>}{room.name || `Room ${room.code}`}</strong>
+                    <span>by {room.hostName} · {room.rounds} rounds · {room.timer}s{room.status === 'started' ? ' · In progress' : ''}</span>
+                  </div>
+                  <div className="server-card-actions">
+                    <span className="server-card-players"><Users size={14} aria-hidden="true"/>{room.playerCount}/{room.capacity}</span>
+                    <button type="button" className="server-join-button" disabled={unavailable} onClick={() => { serversDialog.current?.close(); navigate(`/room/${room.code}`); }}>
+                      {room.locked ? 'Locked' : full ? 'Full' : closedJoin ? 'Started' : <>Join <ArrowRight size={15}/></>}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

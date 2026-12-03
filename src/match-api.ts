@@ -18,7 +18,7 @@ export type MatchState = {
 export type Wallet = { balance: number; owned: string[] };
 export type PublicRoomSummary = {
   code: string; name: string; hostName: string; playerCount: number; capacity: number;
-  rounds: number; timer: number; status: 'waiting' | 'started'; lateJoin: boolean; updatedAt: number;
+  rounds: number; timer: number; status: 'waiting' | 'started'; locked: boolean; lateJoin: boolean; updatedAt: number;
 };
 // The Worker URL is public. Keep production usable when a Vercel build omits the optional override.
 export const matchApi = import.meta.env.VITE_MATCH_API_URL?.trim() || (location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://draw-it-right-match.farrellaxel2006.workers.dev');
