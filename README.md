@@ -27,11 +27,13 @@ Once you're in the lobby, you have three easy ways to jump into a game:
 - **Browse Servers:** View active rooms without needing a code, filter by **Open slots** or **Locked**, and sort by player count.
 - **Enter a Room Code / Scan QR:** Type a 6-digit room code from a friend or open their invite link directly.
 
-| Main Lobby | Create Room Settings |
+| Create Room Settings | Browse Active Servers |
 | :---: | :---: |
-| <img src="docs/images/lobby-desktop.jpg" alt="Main Lobby on desktop" width="420"/> | <img src="docs/images/create-room.jpg" alt="Create Room settings" width="420"/> |
-| **Browse Active Servers** | **Play on Mobile & Tablet** |
-| <img src="docs/images/available-servers.jpg" alt="Available servers browser" width="420"/> | <img src="docs/images/mobile-lobby.jpg" alt="Draw It Right! mobile lobby view" width="220"/> |
+| <img src="docs/images/create-room.jpg" alt="Create Room settings" width="420"/> | <img src="docs/images/available-servers.jpg" alt="Available servers browser" width="420"/> |
+
+| Desktop | Tablet (iPad) | Mobile |
+| :---: | :---: | :---: |
+| <img src="docs/images/lobby-desktop.jpg" alt="Main Lobby on desktop" width="320"/> | <img src="docs/images/ipad-lobby.jpg" alt="Main Lobby on iPad" width="300"/> | <img src="docs/images/mobile-lobby.jpg" alt="Main Lobby on mobile" width="160"/> |
 
 ### 3. Hang Out in the Waiting Room
 - Share your 6-digit room code, invite link, or QR code with friends.
