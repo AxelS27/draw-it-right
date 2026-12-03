@@ -1,7 +1,7 @@
 [project]
 name = "draw-it-right"
 version = "0.1.0"
-requires-python = ">=3.12,<3.15"
+requires-python = "==3.12.*"
 dependencies = [
   "onnxruntime>=1.19.0",
   "numpy>=1.26.4",
