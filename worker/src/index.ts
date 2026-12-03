@@ -82,7 +82,37 @@ export default {
       if (url.pathname === '/rooms/public' && request.method === 'GET') {
         const dir = env.MATCHES.get(env.MATCHES.idFromName('__directory__'));
         const result = await dir.fetch(new Request('https://internal/directory-list'));
-        return new Response(result.body, { status: result.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+        const { rooms = [] } = (await result.json()) as { rooms?: PublicRoomSummary[] };
+        const verified = (await Promise.all(rooms.map(async item => {
+          try {
+            const live = await firestoreRoom(item.code, token, env.FIREBASE_PROJECT_ID);
+            if (live.status === 'closed') {
+              await updateDirectory(env, item.code, null);
+              return null;
+            }
+            const nextCount = Object.keys(live.players).length;
+            const nextStatus = live.status === 'started' ? 'started' : 'waiting';
+            if (nextCount !== item.playerCount || live.locked !== item.locked || nextStatus !== item.status) {
+              await updateDirectory(env, item.code, live);
+            }
+            return {
+              ...item,
+              name: live.options.name ?? '',
+              hostName: live.players[live.host]?.username ?? item.hostName,
+              playerCount: nextCount,
+              capacity: live.options.capacity ?? item.capacity,
+              rounds: live.options.rounds,
+              timer: live.options.timer,
+              status: nextStatus,
+              locked: live.locked,
+              lateJoin: Boolean(live.options.lateJoin),
+            } satisfies PublicRoomSummary;
+          } catch {
+            await updateDirectory(env, item.code, null);
+            return null;
+          }
+        }))).filter((room): room is PublicRoomSummary => room !== null);
+        return Response.json({ rooms: verified }, { headers: cors });
       }
       const dirSync = /^\/rooms\/(\d{6})\/directory$/.exec(url.pathname);
       if (dirSync && request.method === 'POST') {
@@ -422,6 +452,7 @@ export class MatchRoom extends DurableObject<Env> {
       if (room.status === 'closed') { await this.ctx.storage.put('roomClosed', true); await this.schedule(match); return; }
       const hostToken = await this.ctx.storage.get<string>(`token:${room.host}`);
       if (!hostToken || !await changeFirestoreRoom(code, hostToken, this.env.FIREBASE_PROJECT_ID, room.host, true)) throw new Error('Host is unavailable');
+      await updateDirectory(this.env, code, null).catch(() => undefined);
       await this.ctx.storage.put('roomClosed', true);
       await this.schedule(match);
     } catch { await this.ctx.storage.setAlarm(Date.now() + 60000); }
