@@ -6,7 +6,7 @@ type Stroke = { points: Point[]; color: string; size: number; line: boolean; siz
 
 const wobbleSize = () => 2 + Math.round((0.5 + 0.5 * Math.sin(performance.now() * 0.009)) * 22);
 
-export type DrawingCanvasHandle = { snapshot: (format?: 'png' | 'jpeg') => string; hasDrawing: () => boolean; version: () => number };
+export type DrawingCanvasHandle = { snapshot: (format?: 'png' | 'jpeg' | 'webp') => string; hasDrawing: () => boolean; version: () => number };
 
 export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrush = false, invisibleInk = false, lineOnly = false, oneLine = false, canvasClassName, flipped = false, shaking = false, mirrored = false, ghost = false }: { locked: boolean; ref?: Ref<DrawingCanvasHandle>; onEmpty?: () => void; noUndo?: boolean; wobbleBrush?: boolean; invisibleInk?: boolean; lineOnly?: boolean; oneLine?: boolean; canvasClassName?: string; flipped?: boolean; shaking?: boolean; mirrored?: boolean; ghost?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -33,12 +33,19 @@ export function DrawingCanvas({ locked, ref, onEmpty, noUndo = false, wobbleBrus
       paint(true);
       const source = canvas.current;
       let url = '';
-      if (source && format === 'jpeg') {
+      if (source && format === 'webp') {
+        url = source.toDataURL('image/webp', 0.65);
+        // Fallback to JPEG if the browser does not support WebP canvas encoding.
+        if (!url.startsWith('data:image/webp;base64,')) {
+          url = source.toDataURL('image/jpeg', 0.5);
+          if (url.length < 2500) url = source.toDataURL('image/jpeg', 0.72);
+        }
+      } else if (source && format === 'jpeg') {
         url = source.toDataURL('image/jpeg', 0.5);
         // Keep payload above the backend's 2500-char minimum for sparse drawings.
         if (url.length < 2500) url = source.toDataURL('image/jpeg', 0.72);
       } else {
-        url = source?.toDataURL(format === 'jpeg' ? 'image/jpeg' : 'image/png', 0.72) ?? '';
+        url = source?.toDataURL('image/png', 0.72) ?? '';
       }
       if (invisibleInk && !locked) paint();
       return url;

@@ -149,6 +149,7 @@ export default {
 
 export class MatchRoom extends DurableObject<Env> {
   private chatMessages: RoomChatMessage[] = [];
+  private livePredictAt = new Map<string, number>();
   private async state(): Promise<Match | undefined> { return this.ctx.storage.get<Match>('state'); }
   private async schedule(match?: Match) {
     const grace = await this.ctx.storage.get<Record<string, number>>('disconnects') ?? {};
@@ -310,7 +311,7 @@ export class MatchRoom extends DurableObject<Env> {
         await storage.setAlarm(initial.deadline);
         if (this.env.INFERENCE_URL?.startsWith('https://') && this.env.INFERENCE_SECRET) {
           this.ctx.waitUntil(
-            fetch(`${this.env.INFERENCE_URL.replace(/\/$/, '')}/health`, {
+            fetch(`${this.env.INFERENCE_URL.replace(/\/$/, '')}/predict`, {
               headers: { 'X-Inference-Secret': this.env.INFERENCE_SECRET },
               signal: AbortSignal.timeout(4000),
             }).catch(() => undefined),
@@ -409,9 +410,18 @@ export class MatchRoom extends DurableObject<Env> {
       const body = JSON.parse(raw) as { image?: unknown };
       const emptyDraft = url.pathname.endsWith('/draft') && body.image === null;
       if (!emptyDraft) {
-        if (typeof body.image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(body.image) || body.image.length < 2500 || body.image.length > 180000) return error('Invalid drawing (max 135 KB)');
-        const bytes = atob(body.image.slice('data:image/jpeg;base64,'.length));
-        if (bytes.charCodeAt(0) !== 255 || bytes.charCodeAt(1) !== 216 || bytes.charCodeAt(2) !== 255 || bytes.charCodeAt(bytes.length - 2) !== 255 || bytes.charCodeAt(bytes.length - 1) !== 217) return error('Invalid JPEG drawing');
+        if (typeof body.image !== 'string' || body.image.length > 180000) return error('Invalid drawing (max 135 KB)');
+        const isWebp = body.image.startsWith('data:image/webp;base64,');
+        const isJpeg = body.image.startsWith('data:image/jpeg;base64,');
+        if ((!isWebp && !isJpeg) || (isJpeg && body.image.length < 2500) || (isWebp && body.image.length < 200)) return error('Invalid drawing (max 135 KB)');
+        const b64 = body.image.slice(body.image.indexOf(',') + 1);
+        if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return error('Invalid drawing encoding');
+        const bytes = atob(b64);
+        if (isJpeg) {
+          if (bytes.charCodeAt(0) !== 255 || bytes.charCodeAt(1) !== 216 || bytes.charCodeAt(2) !== 255 || bytes.charCodeAt(bytes.length - 2) !== 255 || bytes.charCodeAt(bytes.length - 1) !== 217) return error('Invalid JPEG drawing');
+        } else if (bytes.length < 12 || bytes.slice(0, 4) !== 'RIFF' || bytes.slice(8, 12) !== 'WEBP') {
+          return error('Invalid WebP drawing');
+        }
       }
       if (url.pathname.endsWith('/draft')) {
         let currentMatch: Match | null = null;
@@ -428,6 +438,11 @@ export class MatchRoom extends DurableObject<Env> {
         if (emptyDraft || typeof body.image !== 'string' || !this.env.INFERENCE_URL || !this.env.INFERENCE_SECRET || !this.env.INFERENCE_URL.startsWith('https://')) {
           return Response.json({ saved: true, prediction: null });
         }
+        const now = Date.now();
+        if (now - (this.livePredictAt.get(uid) ?? 0) < 1500) {
+          return Response.json({ saved: true, prediction: null });
+        }
+        this.livePredictAt.set(uid, now);
         try {
           const inferenceResponse = await fetch(`${this.env.INFERENCE_URL.replace(/\/$/, '')}/predict`, {
             method: 'POST',
@@ -548,8 +563,23 @@ export class MatchRoom extends DurableObject<Env> {
     const images = await Promise.all(ids.map(uid => this.ctx.storage.get<string>(`image:${match.session}:${match.round}:${uid}`)));
     if (images.some(image => !image)) throw new Error('Submitted image missing');
     const endpoint = `${this.env.INFERENCE_URL.replace(/\/$/, '')}/predict`;
-    const chunks: (string | undefined)[][] = [];
-    for (let i = 0; i < images.length; i += 20) chunks.push(images.slice(i, i + 20));
+    // Keep every chunk safely under Vercel's 4.5 MB request body limit and <= 20 images.
+    const MAX_CHUNK_IMAGES = 20;
+    const MAX_CHUNK_BYTES = 3_200_000;
+    const chunks: string[][] = [];
+    let currentChunk: string[] = [];
+    let currentBytes = 0;
+    for (const image of images as string[]) {
+      const imageBytes = image.length + 4;
+      if (currentChunk.length >= MAX_CHUNK_IMAGES || (currentChunk.length > 0 && currentBytes + imageBytes > MAX_CHUNK_BYTES)) {
+        chunks.push(currentChunk);
+        currentChunk = [];
+        currentBytes = 0;
+      }
+      currentChunk.push(image);
+      currentBytes += imageBytes;
+    }
+    if (currentChunk.length) chunks.push(currentChunk);
     const chunkRows = await Promise.all(chunks.map(async batch => {
       const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Inference-Secret': this.env.INFERENCE_SECRET! },

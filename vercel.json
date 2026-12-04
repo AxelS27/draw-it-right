@@ -1,4 +1,7 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
+  "regions": ["sin1"],
   "rewrites": [
     { "source": "/room/:path*", "destination": "/index.html" },
     { "source": "/shop", "destination": "/index.html" }

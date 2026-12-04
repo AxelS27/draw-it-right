@@ -126,7 +126,7 @@ export function DrawingRound({ options, round, prompt, messages, onSend, onBack,
     }
     const version = canvas.current.version();
     if (!force && savedDraft.current && version === lastSentVersion.current) return;
-    const image = canvas.current.hasDrawing() ? canvas.current.snapshot('jpeg') : null;
+    const image = canvas.current.hasDrawing() ? canvas.current.snapshot('webp') : null;
     if (!image && !savedDraft.current) return;
     const controller = new AbortController();
     draftController.current = controller;
