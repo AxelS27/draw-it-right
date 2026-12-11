@@ -4,7 +4,7 @@ export type SoundEffect = InterfaceSound | 'tick' | 'submit' | 'podium' | 'revea
 export type MusicTheme = 'ragtime' | 'holiday';
 export type SoundPreferences = { music: number; effects: number; muted: boolean; theme: MusicTheme };
 const storageKey = 'draw-it-right:sound';
-const defaults: SoundPreferences = { music: 60, effects: 80, muted: false, theme: 'ragtime' };
+const defaults: SoundPreferences = { music: 60, effects: 80, muted: true, theme: 'ragtime' };
 
 export function parseSoundPreferences(raw: string | null): SoundPreferences {
   try {
@@ -12,7 +12,7 @@ export function parseSoundPreferences(raw: string | null): SoundPreferences {
     if (typeof value !== 'object' || value === null) return { ...defaults };
     const volume = (input: unknown, fallback: number) => typeof input === 'number' && Number.isFinite(input) && input >= 0 && input <= 100 ? Math.round(input) : fallback;
     const theme = 'theme' in value && (value.theme === 'holiday' || value.theme === 'ragtime') ? value.theme : defaults.theme;
-    return { music: volume('music' in value ? value.music : undefined, defaults.music), effects: volume('effects' in value ? value.effects : undefined, defaults.effects), muted: 'muted' in value && value.muted === true, theme };
+    return { music: volume('music' in value ? value.music : undefined, defaults.music), effects: volume('effects' in value ? value.effects : undefined, defaults.effects), muted: 'muted' in value && typeof value.muted === 'boolean' ? value.muted : defaults.muted, theme };
   } catch { return { ...defaults }; }
 }
 

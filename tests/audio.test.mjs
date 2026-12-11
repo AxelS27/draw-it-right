@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { gameAudio, musicGroupFor, parseSoundPreferences, sceneMusicLevel } from '../src/Page/Settings/audio.ts';
 
 test('sound preferences migrate existing volumes and reject malformed values', () => {
-  assert.deepEqual(parseSoundPreferences('{"music":25,"effects":0}'), { music: 25, effects: 0, muted: false, theme: 'ragtime' });
-  assert.deepEqual(parseSoundPreferences('{"music":101,"effects":"80","muted":true,"theme":"holiday"}'), { music: 60, effects: 80, muted: true, theme: 'holiday' });
-  for (const input of [null, 'bad', 'null', '42']) assert.deepEqual(parseSoundPreferences(input), { music: 60, effects: 80, muted: false, theme: 'ragtime' });
+  assert.deepEqual(parseSoundPreferences('{"music":25,"effects":0}'), { music: 25, effects: 0, muted: true, theme: 'ragtime' });
+  assert.deepEqual(parseSoundPreferences('{"music":101,"effects":"80","muted":false,"theme":"holiday"}'), { music: 60, effects: 80, muted: false, theme: 'holiday' });
+  for (const input of [null, 'bad', 'null', '42']) assert.deepEqual(parseSoundPreferences(input), { music: 60, effects: 80, muted: true, theme: 'ragtime' });
   assert.equal(parseSoundPreferences('{"music":24.6}').music, 25);
 });
 
@@ -59,6 +59,7 @@ test('recordings survive screen transitions, crossfade groups, mute and resume a
     assert.equal(contexts.length, 0);
     assert.equal(recordings.length, 0);
     await gameAudio.unlock();
+    gameAudio.updatePreferences({ muted: false });
     const context = contexts[0];
     const lobby = recordings[0];
     lobby.currentTime = 12;
@@ -125,6 +126,7 @@ test('recordings survive screen transitions, crossfade groups, mute and resume a
     assert(context.oscillators.every(node => node.stopped));
     document.hidden = false;
     await gameAudio.unlock();
+    gameAudio.updatePreferences({ muted: false });
     assert.equal(contexts.length, 1);
     assert.equal(context.state, 'running');
     assert.equal(match.currentTime, 42);
@@ -147,12 +149,14 @@ test('recordings survive screen transitions, crossfade groups, mute and resume a
     assert(suspenseClip?.paused, 'champion reveal stops podium suspense music');
     const plays = match.plays;
     await gameAudio.unlock();
+    gameAudio.updatePreferences({ muted: false });
     assert.equal(match.plays, plays, 'podium interactions cannot restart BGM');
     document.hidden = true;
     gameAudio.visibility();
     assert(recordings.every(audio => audio.paused), 'all music and sound clips pause in background');
     document.hidden = false;
     await gameAudio.unlock();
+    gameAudio.updatePreferences({ muted: false });
     assert.equal(match.plays, plays, 'returning to podium tab cannot restart BGM');
     cleanups.push(gameAudio.register('drawing', 101));
     await settle();
