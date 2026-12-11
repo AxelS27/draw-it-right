@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 test('live drawing keeps the preview canvas, tools, chat, header and reveal layout', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
-    const { DrawingRound } = await vite.ssrLoadModule('/src/DrawingRound.tsx');
+    const { DrawingRound } = await vite.ssrLoadModule('/src/Page/DrawingRound/DrawingRound.tsx');
     const props = { options: { rounds: 3, timer: 30, doublePoints: true }, round: 1, prompt: 'cat', messages: [], onSend() {}, onBack() {}, onSubmit() {} };
     const preview = renderToStaticMarkup(createElement(DrawingRound, props));
     const live = renderToStaticMarkup(createElement(DrawingRound, { ...props, live: { revealing: true, remaining: 3, submitted: false, async onSubmit() {}, async onDraft() {} } }));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nextHost, remainingJoinOrder } from '../src/room-order.ts';
+import { nextHost, remainingJoinOrder } from '../src/Page/Room/room-order.ts';
 
 test('host departure hands over to the earliest remaining joiner', () => {
   assert.equal(nextHost(['host', 'first', 'second'], 'host'), 'first');

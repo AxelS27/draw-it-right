@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPreviewResult, getStandings, initialMatch, matchReducer, previewPrompts } from '../src/preview-match.ts';
+import { createPreviewResult, getStandings, initialMatch, matchReducer, previewPrompts } from '../src/Page/LiveMatch/preview-match.ts';
 
 const entrants = Array.from({ length: 40 }, (_, id) => ({ id, isYou: id === 0, profile: { username: `Player${id}`, avatar: { base: 'bean', color: 'mint', face: 'smile', accessory: 'none' } } }));
 const result = (round = 1, double = false) => createPreviewResult(entrants, round, previewPrompts[round - 1], 'data:image/png;base64,own-drawing', double);

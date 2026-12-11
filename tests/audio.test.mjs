@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gameAudio, musicGroupFor, parseSoundPreferences, sceneMusicLevel } from '../src/audio.ts';
+import { gameAudio, musicGroupFor, parseSoundPreferences, sceneMusicLevel } from '../src/Page/Settings/audio.ts';
 
 test('sound preferences migrate existing volumes and reject malformed values', () => {
   assert.deepEqual(parseSoundPreferences('{"music":25,"effects":0}'), { music: 25, effects: 0, muted: false, theme: 'ragtime' });
@@ -159,6 +159,10 @@ test('recordings survive screen transitions, crossfade groups, mute and resume a
     assert.equal(match.paused, false);
     assert.equal(match.currentTime, 42);
     assert.equal(context.gains[0].gain.value, 0.4);
+    gameAudio.setMusicSuppressed(true);
+    assert.equal(context.gains[0].gain.value, 0, 'intro suppression mutes music bus until camera zoom-out');
+    gameAudio.setMusicSuppressed(false);
+    assert.equal(context.gains[0].gain.value, 0.4, 'releasing intro suppression restores music gain');
   } finally {
     cleanups.forEach(cleanup => cleanup());
     gameAudio.dispose();

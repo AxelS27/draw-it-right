@@ -1,0 +1,58 @@
+/* Catalog height changes must not resize or recrop the background artwork. */
+.game-world:has(.shop-page) { overflow: clip; }
+.game-world:has(.shop-page) > .header { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(8px); }
+.game-world:has(.shop-page) > .background-art { position: fixed; }
+html:has(.shop-page) { scrollbar-gutter: stable; }
+.shop-page { width: min(1180px, 100%); margin: 0 auto; padding: 14px 28px 32px; flex: 1; }
+.shop-topline, .shop-heading, .shop-heading > div, .shop-catalog-heading, .shop-item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.shop-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: transparent; color: #141414; font-size: 13px; font-weight: 700; }
+.shop-preview-label { border: 1.5px solid #141414; background: #efcd6c; border-radius: 20px; padding: 7px 12px; color: #141414; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+.shop-heading { margin: 16px 0 24px; }
+.shop-heading > div { justify-content: flex-start; gap: 16px; }
+.shop-title-icon { display: grid; place-items: center; width: 56px; height: 56px; color: #141414; background: #efcd6c; border: 2px solid #141414; border-radius: 17px; transform: rotate(-7deg); box-shadow: 0 4px 0 #141414; }
+.shop-heading h1 { font: 500 clamp(28px, 4vw, 36px)/1.15 'Fredoka', sans-serif; color: #141414; }
+.shop-heading p { color: #5c574e; font-size: 13px; margin-top: 7px; }
+.shop-cosmetic-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #7a560e; }
+.shop-layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 24px; align-items: start; }
+.shop-catalog { min-width: 0; }
+.shop-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 23px; }
+.shop-filters button { min-height: 44px; padding: 10px 18px; border-radius: 999px; background: #ffffff; color: #141414; border: 2px solid #141414; font-size: 13px; font-weight: 700; box-shadow: 0 2px 0 #141414; }
+.shop-filters button[aria-pressed="true"] { background: #141414; border-color: #141414; color: #faf6eb; box-shadow: 2px 2px 0 #faf6eb, 4px 4px 0 #141414; }
+.shop-filters button:hover:not([aria-pressed="true"]) { background: #f2ece0; }
+.shop-catalog-heading { margin-bottom: 14px; }
+.shop-catalog-heading h2 { font: 500 20px 'Fredoka', sans-serif; color: #141414; }
+.shop-preview-jump { display: none; }
+.shop-catalog-heading > span { font-size: 11px; color: #5c574e; font-weight: 600; }
+.shop-item-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.shop-item { min-width: 0; padding: 7px 7px 12px; border: 2px solid #141414; background: #ffffff; border-radius: 17px; text-align: left; color: #141414; box-shadow: 3px 3px 0 #141414; }
+.shop-item.is-selected { background: #fff9e6; outline: 3px solid #efcd6c; }
+.shop-item-art { display: grid; place-items: center; position: relative; border-radius: 10px; border: 1.5px solid #1414141f; height: 128px; overflow: hidden; }
+.shop-item-art > svg { width: 105px; height: 105px; }
+.shop-worn { position: absolute; top: 7px; right: 7px; display: inline-flex; align-items: center; gap: 3px; padding: 4px 6px; border-radius: 7px; background: #ffffff; border: 1.5px solid #141414; color: #141414; font-size: 9px; font-weight: 800; }
+.shop-item-name { display: block; font: 500 16px 'Fredoka', sans-serif; margin: 11px 5px 8px; color: #141414; }
+.shop-item-bottom { margin-inline: 5px; font-size: 10px; color: #5c574e; gap: 6px; }
+.shop-item-bottom strong { display: inline-flex; align-items: center; gap: 4px; color: #7a560e; font-size: 11px; }
+.shop-catalog-note { font-size: 11px; line-height: 1.6; color: #5c574e; margin-top: 18px; }
+.shop-fitting-room { position: sticky; top: 96px; border: 2px solid #141414; border-radius: 22px; background: #ffffff; padding: 22px; color: #141414; box-shadow: 5px 5px 0 #141414; }
+.shop-fitting-heading h2 { font: 500 23px 'Fredoka', sans-serif; }
+.shop-fitting-heading > span { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #5c574e; margin-top: 7px; }
+.shop-avatar-stage { position: relative; display: grid; place-items: center; height: 240px; border-radius: 18px; border: 1.5px solid #141414; margin: 20px 0; background-image: radial-gradient(circle at 1px 1px, #14141422 1px, transparent 0); background-size: 18px 18px; }
+.shop-avatar-stage > svg { width: 205px; height: 205px; }
+.shop-stage-label { position: absolute; bottom: 12px; font-size: 8px; font-weight: 700; letter-spacing: 1.5px; color: #141414; }
+.shop-stage-spark { position: absolute; color: #141414; font-size: 24px; }
+.shop-stage-spark-one { left: 17px; top: 28px; transform: rotate(-12deg); }
+.shop-stage-spark-two { right: 16px; bottom: 48px; font-size: 16px; }
+.shop-item-details > span { font-size: 10px; color: #5c574e; }
+.shop-item-details h3 { margin: 6px 0 10px; font: 500 24px 'Fredoka', sans-serif; }
+.shop-item-details p { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: #7a560e; }
+.shop-item-details p > span { margin-left: 3px; font-size: 10px; font-weight: 400; color: #5c574e; }
+.shop-try-button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; width: 100%; margin-top: 22px; border: 2px solid #141414; border-bottom-width: 4px; border-radius: 12px; background: #efcd6c; color: #141414; font-weight: 800; font-size: 13px; }
+.shop-try-button:hover:not(:disabled) { background: #f5d882; }
+.shop-try-button:disabled { background: #e8eee3; border-color: #14141480; color: #365748; opacity: 1; cursor: default; }
+.shop-try-button.is-unaffordable:disabled { background: #ffe0d9; border-color: #141414; color: #9e332d; cursor: not-allowed; }
+.shop-local-note { padding-top: 12px; border-top: 1.5px solid #1414141a; font-size: 10px; color: #5c574e; line-height: 1.7; text-align: center; }
+.shop-status { font-size: 11px; color: #2f5e4e; font-weight: 600; line-height: 1.6; }
+.shop-status:not(:empty) { margin-top: 10px; }
+.shop-page button:focus-visible { outline: 3px solid #efcd6c; outline-offset: 3px; }
+@media (max-width: 1000px) { .shop-layout { grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; } .shop-item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .shop-fitting-room { padding: 18px; } .shop-filters button { padding-inline: 12px; } }
+@media (max-width: 700px) { html:has(.shop-page) { scrollbar-gutter: auto; } .shop-catalog-heading { flex-wrap: wrap; gap: 6px 12px; } .shop-preview-jump { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; font-weight: 700; color: #141414; text-decoration: underline; } .shop-page { padding: 14px 20px 28px; } .shop-layout { grid-template-columns: minmax(0, 1fr); } .shop-fitting-room { position: static; } .shop-cosmetic-note { display: none; } .shop-item-art { height: 118px; } .shop-item-name { font-size: 15px; } .shop-avatar-stage { height: 230px; } }
