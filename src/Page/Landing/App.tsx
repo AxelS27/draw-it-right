@@ -52,6 +52,7 @@ export default function App() {
   const [heroOpacity, setHeroOpacity] = useState(() => (playIntro ? 0 : 1));
   const wasRoomPage = useRef(isRoomPage);
   const heroFadeRaf = useRef(0);
+  const introMusicReleased = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const playDialog = useRef<HTMLDialogElement>(null);
   const howToDialog = useRef<HTMLDialogElement>(null);
@@ -61,6 +62,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const revealHeroButtons = () => {
+    if (playIntro) handleIntroZoomOut();
     window.cancelAnimationFrame(heroFadeRaf.current);
     const start = performance.now();
     const fade = (now: number) => {
@@ -100,6 +102,8 @@ export default function App() {
   }, [isRoomPage]);
 
   function handleIntroZoomOut() {
+    if (introMusicReleased.current) return;
+    introMusicReleased.current = true;
     gameAudio.setMusicSuppressed(false);
     const retryUnlock = () => { void gameAudio.unlock(); };
     window.addEventListener('pointermove', retryUnlock, { once: true, passive: true });
