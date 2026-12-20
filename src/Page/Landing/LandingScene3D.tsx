@@ -262,19 +262,19 @@ const WALKERS: Walker[] = [
   { rx: 4.5, rz: 3.3, cx: -2.6, cz: -1.8, dir: -1, speed: 1.08, cycleSec: 8.0, walkRatio: 0.65, phase: 4.9, fig8: false, shirt: false, note: 'haha' },
 ];
 
-const TOUR_SECONDS = 11.5;
+const TOUR_SECONDS = 12.8;
+const TOUR_PAN_FRAC = 0.30;
 const INTRO_SOLO_START = 2.35;
 const INTRO_DRAW_START = 3.85;
 const INTRO_CAM_ZOOM_END = 4.65;
 const INTRO_JUDGE_START = 8.15;
 const INTRO_ZOOM_OUT_START = 12.15;
 const INTRO_WIDE_HOLD_END = 14.35;
-const INTRO_DONE = 15.95;
+const INTRO_DONE = 16.75;
 
 function smooth01(x: number): number {
   const c = Math.max(0, Math.min(1, x));
-  const s = c * c * (3 - 2 * c);
-  return s * s * (3 - 2 * s);
+  return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -530,6 +530,10 @@ export function LandingScene3D({
     let height = 0;
     let dpr = 1;
     let startMs: number | null = null;
+    let lastFrameMs: number | null = null;
+    let smoothedCam: Vec3 | null = null;
+    let smoothedTarget: Vec3 | null = null;
+    let smoothedPrincipalX: number | null = null;
     let zoomOutNotified = !playIntro;
 
     const resize = () => {
@@ -542,6 +546,8 @@ export function LandingScene3D({
 
     const renderFrame = (timeMs: number) => {
       if (startMs === null) startMs = timeMs;
+      const dt = lastFrameMs === null ? 0 : Math.min(0.05, Math.max(0, (timeMs - lastFrameMs) * 0.001));
+      lastFrameMs = timeMs;
       const elapsed = (timeMs - startMs) * 0.001;
       const t = timeMs * 0.001;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -604,11 +610,7 @@ export function LandingScene3D({
             target = lerp3(headLookTarget, pose.target, zOut);
             principalX = lerp(0.28, pose.px, zOut);
           } else {
-            cam = {
-              x: pose.cam.x + Math.sin(t * 0.9) * 0.05,
-              y: pose.cam.y + Math.cos(t * 0.7) * 0.035,
-              z: pose.cam.z + Math.cos(t * 0.85) * 0.05,
-            };
+            cam = pose.cam;
             target = pose.target;
             principalX = pose.px;
           }
@@ -627,7 +629,7 @@ export function LandingScene3D({
           currStationIdx = 1;
         }
       } else {
-        const tourTime = playIntro ? elapsed - INTRO_DONE + TOUR_SECONDS * 1.22 : t;
+        const tourTime = playIntro ? elapsed - INTRO_DONE + TOUR_SECONDS * (1 + TOUR_PAN_FRAC) : t;
         const tourFloat = tourTime / TOUR_SECONDS;
         tourIdx = Math.floor(tourFloat);
         tourU = tourFloat - tourIdx;
@@ -637,34 +639,49 @@ export function LandingScene3D({
         const currSide = tourIdx % 2 === 0 ? 1 : -1;
         const prevSide = currSide * -1;
 
-        if (tourU < 0.22) {
-          const g = smooth01(tourU / 0.22);
+        if (tourU < TOUR_PAN_FRAC) {
+          const g = smooth01(tourU / TOUR_PAN_FRAC);
           const fromPose = stationPoseForPhase(STATIONS[prevStationIdx], prevSide, 1.0);
           const toPose = stationPoseForPhase(STATIONS[currStationIdx], currSide, 0.0);
           const arcLift = Math.sin(g * Math.PI);
           cam = lerp3(fromPose.cam, toPose.cam, g);
-          cam.y += arcLift * 3.8;
-          cam.x *= 1 + arcLift * 0.25;
-          cam.z *= 1 + arcLift * 0.25;
+          cam.y += arcLift * 2.6;
+          cam.x *= 1 + arcLift * 0.14;
+          cam.z *= 1 + arcLift * 0.14;
           target = lerp3(fromPose.target, toPose.target, g);
-          target.y += arcLift * 0.25;
+          target.y += arcLift * 0.18;
           principalX = lerp(fromPose.px, toPose.px, g);
         } else {
-          const localU = (tourU - 0.22) / 0.78;
+          const localU = (tourU - TOUR_PAN_FRAC) / (1 - TOUR_PAN_FRAC);
           const pose = stationPoseForPhase(STATIONS[currStationIdx], currSide, localU);
-          cam = {
-            x: pose.cam.x + Math.sin(t * 0.9) * 0.06,
-            y: pose.cam.y + Math.cos(t * 0.7) * 0.04,
-            z: pose.cam.z + Math.cos(t * 0.85) * 0.06,
-          };
+          cam = pose.cam;
           target = pose.target;
           principalX = pose.px;
         }
       }
 
+      // Apply continuous handheld sway across all phases so transitions never jump.
+      const swayCam: Vec3 = {
+        x: cam.x + Math.sin(t * 0.9) * 0.055,
+        y: cam.y + Math.cos(t * 0.7) * 0.038,
+        z: cam.z + Math.cos(t * 0.85) * 0.055,
+      };
       if (width < 700) {
         principalX = lerp(0.5, principalX, 0.35);
       }
+      if (!smoothedCam || !smoothedTarget || smoothedPrincipalX === null || dt <= 0) {
+        smoothedCam = swayCam;
+        smoothedTarget = { ...target };
+        smoothedPrincipalX = principalX;
+      } else {
+        const follow = 1 - Math.exp(-dt * 7.5);
+        smoothedCam = lerp3(smoothedCam, swayCam, follow);
+        smoothedTarget = lerp3(smoothedTarget, target, follow);
+        smoothedPrincipalX = lerp(smoothedPrincipalX, principalX, follow);
+      }
+      cam = smoothedCam;
+      target = smoothedTarget;
+      principalX = smoothedPrincipalX;
 
       let fx = target.x - cam.x;
       let fy = target.y - cam.y;

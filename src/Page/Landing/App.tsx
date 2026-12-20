@@ -47,10 +47,9 @@ export default function App() {
     landingIntroPlayed = true;
     return true;
   });
-  const [titleAnimKey, setTitleAnimKey] = useState(0);
-  const [titlePlayIntro, setTitlePlayIntro] = useState(() => path === '/');
+  const [titlePlayIntro, setTitlePlayIntro] = useState(() => playIntro);
   const [chromeOpacity, setChromeOpacity] = useState(() => (playIntro ? 0 : 1));
-  const [heroOpacity, setHeroOpacity] = useState(() => (path === '/' ? 0 : 1));
+  const [heroOpacity, setHeroOpacity] = useState(() => (playIntro ? 0 : 1));
   const wasRoomPage = useRef(isRoomPage);
   const heroFadeRaf = useRef(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -87,13 +86,16 @@ export default function App() {
     if (isRoomPage) {
       wasRoomPage.current = true;
       gameAudio.setMusicSuppressed(false);
+      window.cancelAnimationFrame(heroFadeRaf.current);
+      setTitlePlayIntro(false);
       setChromeOpacity(1);
+      setHeroOpacity(1);
     } else if (wasRoomPage.current) {
       wasRoomPage.current = false;
       window.cancelAnimationFrame(heroFadeRaf.current);
-      setTitlePlayIntro(true);
-      setTitleAnimKey(k => k + 1);
-      setHeroOpacity(0);
+      setTitlePlayIntro(false);
+      setChromeOpacity(1);
+      setHeroOpacity(1);
     }
   }, [isRoomPage]);
 
@@ -296,7 +298,7 @@ export default function App() {
       <span className="little-spark spark-pink">✳</span><span className="little-spark spark-gold">✦</span>
     </div>
     <header className="header" style={uiChromeStyle}><div className="header-account">{!account.ready ? <span className="account-skeleton" aria-hidden="true"/> : account.user ? <div className="account-menu" ref={accountMenu} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={accountButton} className="account-button" aria-expanded={menuOpen} aria-controls="account-dropdown" onClick={() => setMenuOpen(value => !value)}>{profile && <span className="account-avatar"><AvatarPreview avatar={profile.avatar}/></span>}<span className="account-name" title={profile?.username ?? 'Player'}>{profile?.username ?? 'Player'}</span><ChevronDown size={15} aria-hidden="true"/></button>{menuOpen && <div id="account-dropdown" className="account-dropdown"><button data-sound="open" disabled={!profile} onClick={() => { setMenuOpen(false); accountButton.current?.focus(); setSettingsOpen(true); }}><Settings size={17} aria-hidden="true"/>Settings</button><button disabled={account.busy} onClick={() => { setMenuOpen(false); void logout(); }}><LogOut size={17} aria-hidden="true"/>{account.busy ? 'Logging out…' : 'Log out'}</button></div>}</div> : <button className="login-link" data-sound="open" disabled={account.busy} onClick={() => openLogin(null)}>Log in<ArrowRight size={15}/></button>}</div><nav className="header-actions" aria-label="Main navigation">{account.user && <div className="coin-balance" aria-label={`Coin balance: ${wallet?.balance ?? 0}`}><span className="gold-coin" aria-hidden="true"><span>★</span></span><span>{wallet ? wallet.balance : '…'}</span></div>}<button className="shop-link" data-sound="open" disabled={inLiveMatch} aria-label="Shop" title={inLiveMatch ? 'Finish your match before opening Shop' : 'Shop'} aria-current={path === '/shop' ? 'page' : undefined} onClick={() => navigate('/shop')}><ShoppingBag size={18}/><span>Shop</span></button><span className="nav-divider" aria-hidden="true"/><SoundControl/></nav></header>
-    {path === '/shop' ? <Shop uid={account.user?.uid} profile={profile} wallet={wallet} onLogin={() => openLogin(null)} onEquip={avatar => setSavedProfile(current => current ? { ...current, data: { ...current.data, avatar } } : current)}/> : isRoomPage ? <RoomPages key={path} path={path} profile={profile} signedIn={Boolean(account.user)} ready={account.ready} onLogin={() => openLogin(null)} onMatchActive={setInLiveMatch}/> : <main className={`join-main${account.user ? ' signed-in-lobby' : ''}`}><section className="join-content" aria-labelledby="game-title"><div className="game-logo"><h1 id="game-title"><span className="sr-only">Draw It Right!</span><LogoTitle key={titleAnimKey} playIntro={titlePlayIntro} onComplete={revealHeroButtons}/></h1></div><div className="hero-actions" style={heroButtonsStyle}><button type="button" className="lets-play-button" data-sound="open" disabled={!account.ready || account.busy} onClick={openPlay}>Lets Play!</button><button type="button" className="hero-secondary-button" data-sound="open" onClick={() => howToDialog.current?.showModal()}>How to play</button></div>{account.error && <p className="session-notice" role="alert">{account.error}</p>}</section></main>}
+    {path === '/shop' ? <Shop uid={account.user?.uid} profile={profile} wallet={wallet} onLogin={() => openLogin(null)} onEquip={avatar => setSavedProfile(current => current ? { ...current, data: { ...current.data, avatar } } : current)}/> : isRoomPage ? <RoomPages key={path} path={path} profile={profile} signedIn={Boolean(account.user)} ready={account.ready} onLogin={() => openLogin(null)} onMatchActive={setInLiveMatch}/> : <main className={`join-main${account.user ? ' signed-in-lobby' : ''}`}><section className="join-content" aria-labelledby="game-title"><div className="game-logo"><h1 id="game-title"><span className="sr-only">Draw It Right!</span><LogoTitle playIntro={titlePlayIntro} onComplete={revealHeroButtons}/></h1></div><div className="hero-actions" style={heroButtonsStyle}><button type="button" className="lets-play-button" data-sound="open" disabled={!account.ready || account.busy} onClick={openPlay}>Lets Play!</button><button type="button" className="hero-secondary-button" data-sound="open" onClick={() => howToDialog.current?.showModal()}>How to play</button></div>{account.error && <p className="session-notice" role="alert">{account.error}</p>}</section></main>}
     {account.user && <ProfileSetup key={account.user.uid} uid={account.user.uid} onProfile={data => setSavedProfile({ uid: account.user!.uid, data })} onLogout={logout} loggingOut={account.busy}/>}
     {settingsOpen && account.user && profile && <AccountSettings key={`settings-${account.user.uid}`} uid={account.user.uid} profile={profile} owned={wallet?.owned} onSave={data => setSavedProfile({ uid: account.user!.uid, data })} onClose={() => setSettingsOpen(false)} onLogout={logout} loggingOut={account.busy} logoutError={account.error}/>}
     <footer style={uiChromeStyle}><span>© {new Date().getFullYear()} Draw It Right!</span><a href="/audio/credits.html" target="_blank" rel="noopener noreferrer">Music credits</a></footer>
