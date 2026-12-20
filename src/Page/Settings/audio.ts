@@ -4,7 +4,7 @@ export type SoundEffect = InterfaceSound | 'tick' | 'submit' | 'podium' | 'revea
 export type MusicTheme = 'ragtime' | 'holiday';
 export type SoundPreferences = { music: number; effects: number; muted: boolean; theme: MusicTheme };
 const storageKey = 'draw-it-right:sound';
-const defaults: SoundPreferences = { music: 60, effects: 80, muted: true, theme: 'ragtime' };
+const defaults: SoundPreferences = { music: 60, effects: 80, muted: false, theme: 'ragtime' };
 
 export function parseSoundPreferences(raw: string | null): SoundPreferences {
   try {

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { gameAudio, musicGroupFor, parseSoundPreferences, sceneMusicLevel } from '../src/Page/Settings/audio.ts';
 
 test('sound preferences migrate existing volumes and reject malformed values', () => {
-  assert.deepEqual(parseSoundPreferences('{"music":25,"effects":0}'), { music: 25, effects: 0, muted: true, theme: 'ragtime' });
-  assert.deepEqual(parseSoundPreferences('{"music":101,"effects":"80","muted":false,"theme":"holiday"}'), { music: 60, effects: 80, muted: false, theme: 'holiday' });
-  for (const input of [null, 'bad', 'null', '42']) assert.deepEqual(parseSoundPreferences(input), { music: 60, effects: 80, muted: true, theme: 'ragtime' });
+  assert.deepEqual(parseSoundPreferences('{"music":25,"effects":0}'), { music: 25, effects: 0, muted: false, theme: 'ragtime' });
+  assert.deepEqual(parseSoundPreferences('{"music":101,"effects":"80","muted":true,"theme":"holiday"}'), { music: 60, effects: 80, muted: true, theme: 'holiday' });
+  for (const input of [null, 'bad', 'null', '42']) assert.deepEqual(parseSoundPreferences(input), { music: 60, effects: 80, muted: false, theme: 'ragtime' });
   assert.equal(parseSoundPreferences('{"music":24.6}').music, 25);
 });
 
